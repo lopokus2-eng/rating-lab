@@ -145,6 +145,11 @@ input[type=range]{flex:1 1 180px;accent-color:var(--accent);min-width:120px}
 .steps b{color:var(--fg);font-weight:500}
 .steps a{color:var(--accent)}
 .status{font-size:13px;color:var(--muted);min-height:18px}
+.bm{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#000;font-weight:600;font-size:14px;text-decoration:none;padding:9px 14px;border-radius:8px;cursor:grab;user-select:none}
+.bm:active{cursor:grabbing}
+details.old{border-top:1px solid rgba(255,255,255,.08);padding-top:10px;margin-top:6px}
+details.old>summary{cursor:pointer;font-size:13px;color:var(--muted)}
+details.old[open]>summary{margin-bottom:10px}
 .status.ok{color:var(--accent)}.status.err{color:var(--opp)}
 </style>
 </head>
@@ -233,7 +238,18 @@ input[type=range]{flex:1 1 180px;accent-color:var(--accent);min-width:120px}
         <div class="marks" id="recMarks"></div>
       </section>
       <section class="pane" id="pane-data" hidden>
-        <div class="label">Játékos-statisztika a FotMobról</div>
+        <div class="label">Meccsadatok a FotMobról</div>
+        <p class="hint">Egy kattintás a FotMob meccsoldalán, és betöltődik az eredmény, az ellenfél, a sorozat, a dátum, a felállás, a kezdők, a cserék, a percek, a gólok, a gólpasszok és minden statisztika. A pontszámokat és az MVP-t te adod meg, a már beírt pontszámok megmaradnak.</p>
+        <div><a class="bm" id="fmBm" href="javascript:(async()=%3E%7Bconst%20t=t=%3Ealert(%22FotMob%20%5Cu2192%20Rating%20Lab%5Cn%5Cn%22+t);if(!/fotmob%5C./.test(location.hostname))return%20t(%22Ezt%20a%20k%5Cxf6nyvjelz%5Cu0151t%20a%20FotMob%20meccsoldal%5Cxe1n%20nyomd%20meg%20(fotmob.com%20%5Cu2192%20a%20meccs).%22);const%20e=(location.href.match(/%23(%5Cd%7B5,%7D)/)%7C%7Clocation.href.match(/%5C/match%5C/(%5Cd%7B5,%7D)/)%7C%7Clocation.href.match(/matchId=(%5Cd%7B5,%7D)/)%7C%7C[])[1]%7C%7C%22%22,a=[%22playerStats%22,%22lineup%22,%22general%22,%22header%22],n=%7B%7D,o=(t,e,i)=%3E%7Bif(!(!t%7C%7C%22object%22!=typeof%20t%7C%7Ce%3C0%7C%7Ci.has(t)%7C%7C(i.add(t),t.$$typeof%7C%7Ct.nodeType%7C%7C((t=%3E%7Bif(t%26%26%22object%22==typeof%20t)for(const%20e%20of%20a)!n[e]%26%26t[e]%26%26%22object%22==typeof%20t[e]%26%26(n[e]=t[e])%7D)(t),a.every(t=%3En[t])))))for(const%20a%20in%20t)%7Blet%20n;try%7Bn=t[a]%7Dcatch(t)%7Bcontinue%7Dn%26%26%22object%22==typeof%20n%26%26o(n,e-1,i)%7D%7D;try%7Bconst%20t=window.__NEXT_DATA__;t%26%26o(t.props?.pageProps%7C%7Ct,6,new%20Set)%7Dcatch(t)%7B%7Dif(e%26%26n.general?.matchId%26%26String(n.general.matchId)!==e%7C%7C!n.playerStats)for(const%20t%20of%20a)delete%20n[t];if(!n.playerStats)%7Bconst%20t=new%20Set,e=new%20Set;for(const%20i%20of[...document.querySelectorAll(%22main%20*,%20%23__next%20*,%20body%20%3E%20div%20*%22)].slice(0,4e3))%7Bconst%20r=Object.keys(i).find(t=%3Et.startsWith(%22__reactFiber$%22)%7C%7Ct.startsWith(%22__reactInternalInstance$%22));if(!r)continue;let%20s=i[r],c=0;for(;s%26%26c++%3C40%26%26!e.has(s);)e.add(s),o(s.memoizedProps,4,t),s=s.return;if(a.every(t=%3En[t]))break%7D%7Dif(!n.playerStats%26%26e)for(const%20t%20of[%22/api/data/matchDetails?matchId=%22,%22/api/matchDetails?matchId=%22])try%7Bconst%20a=await%20fetch(t+e,%7Bcredentials:%22include%22%7D);if(a.ok%26%26(o(await%20a.json(),4,new%20Set),n.playerStats))break%7Dcatch(t)%7B%7Dif(!n.playerStats)return%20t(%22Nem%20tal%5Cxe1ltam%20a%20j%5Cxe1t%5Cxe9kos-statisztik%5Cxe1t%20ezen%20az%20oldalon.%5Cn%5CnNyisd%20meg%20a%20meccs%20oldal%5Cxe1t%20(lej%5Cxe1tszott%20meccs),%20friss%5Cxedtsd%20(F5),%20v%5Cxe1rd%20meg,%20hogy%20bet%5Cxf6lt%5Cu0151dj%5Cxf6n,%20%5Cxe9s%20nyomd%20meg%20%5Cxfajra.%22);const%20i=n.general%7C%7C%7B%7D,r=n.header%7C%7C%7B%7D,s=r.teams%7C%7C[],c=%7Bname:i.homeTeam?.name%7C%7Cs[0]?.name%7C%7C%22%22,id:i.homeTeam?.id??s[0]?.id,score:s[0]?.score%7D,m=%7Bname:i.awayTeam?.name%7C%7Cs[1]?.name%7C%7C%22%22,id:i.awayTeam?.id??s[1]?.id,score:s[1]?.score%7D,d=t=%3Et%26%26(10260===+t.id%7C%7C/manchester%20united%7Cman%20utd%7Cman%20united/i.test(t.name%7C%7C%22%22)),l=d(c)?c:d(m)?m:null;if(!l)return%20t(%22Ez%20nem%20Manchester%20United-meccs%20(vagy%20nem%20der%5Cxfclt%20ki,%20melyik%20csapat%20a%20United).%22);const%20p=t=%3E%22string%22==typeof%20t?t:t?.fullName%7C%7C[t?.firstName,t?.lastName].filter(Boolean).join(%22%20%22)%7C%7Ct?.name%7C%7C%22%22,u=n.lineup%7C%7C%7B%7D;let%20f=[],h=[],g=%22%22,y=%22%22;const%20b=[u.homeTeam,u.awayTeam].find(t=%3Et%26%26(String(t.id)===String(l.id)%7C%7Cd(t)));if(b)f=b.starters%7C%7C[],h=b.subs%7C%7C[],g=b.formation%7C%7C%22%22,y=p(b.coach?.name??b.coach);else%20if(Array.isArray(u.lineup))%7Bconst%20t=u.lineup.find(t=%3EString(t.teamId)===String(l.id)%7C%7Cd(%7Bname:t.teamName%7D));t%26%26(f=(t.players%7C%7C[]).flat(),h=t.bench%7C%7C[],g=t.lineup%7C%7C%22%22,y=p(t.coach?.name??t.coach))%7Dconst%20S=new%20Set(f.map(t=%3EString(t.id))),x=new%20Map([...f,...h].map(t=%3E[String(t.id),t])),w=[];for(const[t,e]of%20Object.entries(n.playerStats))%7Bconst%20a=x.has(String(e.id??t));if(!e%7C%7C!(a%7C%7Cnull!=e.teamId%26%26String(e.teamId)===String(l.id)))continue;const%20n=[];for(const%20t%20of%20e.stats%7C%7C[])for(const[e,a]of%20Object.entries(t.stats%7C%7C%7B%7D))%7Bconst%20t=a?.stat?.value??a?.value;null!=t%26%26%22object%22!=typeof%20t%26%26n.push([a?.key%7C%7C%22%22,e,t,a?.stat?.total??a?.total??null])%7Dconst%20o=x.get(String(e.id??t))%7C%7C%7B%7D;w.push(%7Bid:String(e.id??t),name:p(e.name)%7C%7Cp(o.name),start:S.has(String(e.id??t)),gk:!(!e.isGoalkeeper%26%260!==o.usualPlayingPositionId%26%26%22Keeper%22!==o.role),u:o.usualPlayingPositionId??null,pos:o.positionId??null,n:o.shirtNumber??o.shirt??null,st:n%7D)%7Dconst%20k=new%20Map([...f,...h].map((t,e)=%3E[String(t.id),e]));w.sort((t,e)=%3E(k.get(t.id)??99)-(k.get(e.id)??99));const%20T=%7Bfm:1,matchId:String(i.matchId%7C%7Ce%7C%7C%22%22),home:c.name,away:m.name,hs:c.score??null,as:m.score??null,scoreStr:r.status?.scoreStr%7C%7C%22%22,comp:i.leagueName%7C%7Ci.parentLeagueName%7C%7C%22%22,round:i.leagueRoundName%7C%7Ci.matchRound%7C%7C%22%22,date:i.matchTimeUTCDate%7C%7Ci.matchTimeUTC%7C%7Cr.status?.utcTime%7C%7C%22%22,formation:g,coach:y,players:w%7D,j=JSON.stringify(T);try%7Bawait%20navigator.clipboard.writeText(j)%7Dcatch(t)%7B%7Dconst%20I=%22https://lopokus2-eng.github.io/rating-lab/%23fm=%22+encodeURIComponent(j);if(window.open(I,%22ratinglab%22))return;const%20v=document.createElement(%22div%22);v.style.cssText=%22position:fixed;z-index:2147483647;right:20px;top:20px;background:%230D0E02;color:%23fff;font:14px/1.4%20system-ui,sans-serif;padding:16px%2018px;border-radius:10px;box-shadow:0%208px%2030px%20rgba(0,0,0,.5);max-width:320px%22;const%20N=document.createElement(%22div%22);N.textContent=%60$%7Bc.name%7D%20$%7BT.scoreStr%7C%7C%22%22%7D%20$%7Bm.name%7D%20%5Cxb7%20$%7Bw.length%7D%20United-j%5Cxe1t%5Cxe9kos%20adata%20k%5Cxe9sz.%60;const%20z=document.createElement(%22button%22);z.textContent=%22Megnyit%5Cxe1s%20a%20Rating%20Labban%22,z.style.cssText=%22margin-top:10px;background:%23DFFE02;color:%23000;border:0;border-radius:6px;padding:8px%2012px;font-weight:600;cursor:pointer%22,z.onclick=()=%3E%7Bwindow.open(I,%22ratinglab%22),v.remove()%7D;const%20_=document.createElement(%22button%22);_.textContent=%22%5Cxd7%22,_.style.cssText=%22position:absolute;right:6px;top:4px;background:none;border:0;color:%23aaa;font-size:18px;cursor:pointer%22,_.onclick=()=%3Ev.remove(),v.append(N,z,_),document.body.append(v)%7D)();" title="Húzd a könyvjelzősávba">FotMob → Rating Lab</a></div>
+        <ol class="steps">
+          <li><b>Csak egyszer:</b> húzd a fenti sárga gombot a böngésző könyvjelzősávjába. Ha nem látod a sávot: Ctrl+Shift+B (Macen ⌘+Shift+B).</li>
+          <li>Nyisd meg a lejátszott meccset a <a href="https://www.fotmob.com/teams/10260/overview/manchester-united" target="_blank" rel="noopener">fotmob.com</a>-on, várd meg, hogy betöltődjön, és kattints a könyvjelzőre.</li>
+          <li>Megnyílik a Rating Lab a meccs adataival. Ha nem nyílik meg, a könyvjelző a vágólapra is kimásolja az adatot: gyere vissza ide, és nyomd meg a lenti gombot.</li>
+        </ol>
+        <button class="btn sm primary" id="btnFmClip">FotMob-adatok beillesztése</button>
+        <div class="status" id="fmImpStatus"></div>
+        <details class="old"><summary>Kézi betöltés (tartalék)</summary>
+        <div class="label">Egy játékos a FotMobról</div>
         <ol class="steps">
           <li>Nyisd meg a meccset a <a href="https://www.fotmob.com" target="_blank" rel="noopener">fotmob.com</a>-on, és kattints a játékosra (a felállásban vagy a „Player stats” fülön).</li>
           <li>Jelöld ki a felugró ablak teljes szövegét a nevétől az aljáig, másold ki, és illeszd be ide. Magyar és angol nyelvű FotMob is jó.</li>
@@ -253,6 +269,7 @@ input[type=range]{flex:1 1 180px;accent-color:var(--accent);min-width:120px}
         <div class="field"><label class="label" for="fbPaste">FBref-táblázatok</label><textarea id="fbPaste" class="code" placeholder="Player,#,Nation,Pos,Age,Min,Gls,Ast,…"></textarea></div>
         <button class="btn sm primary" id="btnFb">FBref-adatok betöltése</button>
         <div class="status" id="fbStatus"></div>
+        </details>
         <div class="label" style="margin-top:8px">Rating Lab fájlok</div>
         <div class="chiprow">
           <label class="btn sm" for="importFile">Meccsfájl betöltése</label>
@@ -1749,11 +1766,14 @@ function parseFotMob(text){
     if (!m) continue; const key = FM_MAP[fmNorm(m[1])]; if (!key || key in out) continue;
     out[key] = { v: +m[2].replace(',', '.'), of: m[3]!==undefined ? +m[3] : null, pct: m[4]!==undefined ? +m[4] : null }; n++;
   }
-  const r = { name, n, stats:{} }, v = (k) => out[k]?.v;
+  return { name, n, ...fmBuild(out) };
+}
+function fmBuild(out){
+  const r = { stats:{} }, v = (k) => out[k]?.v;
   if (out.min) r.min = v('min'); if (out.g) r.g = v('g'); if (out.a) r.a = v('a');
   ['xg','xgot','cc','sot','touch','tkl','int','clr','recov','lbp','long','saves','ga','xgotp','claims'].forEach(k => { if (out[k]) r.stats[k] = v(k); });
   if (out.sh) r.stats.sh = v('sh'); else if (out._shacc?.of!=null) r.stats.sh = out._shacc.of; else if (out.sot || out._off) r.stats.sh = (v('sot')||0) + (v('_off')||0);
-  if (out._gd || out._ad) r.stats.duel = (v('_gd')||0) + (v('_ad')||0);
+  if (out._duel) r.stats.duel = v('_duel'); else if (out._gd || out._ad) r.stats.duel = (v('_gd')||0) + (v('_ad')||0);
   if (out._pass) r.stats.pass = out._pass.pct ?? (out._pass.of ? Math.round(out._pass.v/out._pass.of*100) : undefined);
   if (r.stats.pass===undefined) delete r.stats.pass;
   return r;
@@ -1793,6 +1813,82 @@ $('btnFb').onclick = () => {
   st.className = 'status ok';
   st.textContent = `Betöltve: ${players.length} játékos (${nS} kezdő, ${players.length-nS} csere).` + (newPlayers ? ` ${newPlayers} új név került a keretbe fotó nélkül, a Keret fülön tölthetsz fel képet.` : '') + ' Az eredményt és az ellenfelet a Meccs fülön írd be.';
 };
+// ---------- FotMob full match (from the bookmarklet) ----------
+const FM_KEYS = [
+  [/minutes/, 'min'], [/^goals?$/, 'g'], [/^assists?$/, 'a'], [/goals_prevented/, 'xgotp'], [/faced/, '_faced'],
+  [/expected_goals_on_target|^xgot$/, 'xgot'], [/^expected_goals$|^xg$/, 'xg'], [/chances_created|key_pass/, 'cc'],
+  [/^total_shots$|^shots$/, 'sh'], [/shots_?on_?target/, 'sot'], [/shots_?off_?target/, '_off'], [/^touches$/, 'touch'],
+  [/tackle/, 'tkl'], [/interception/, 'int'], [/clearance/, 'clr'], [/recover/, 'recov'], [/break.*line|line.*break/, 'lbp'],
+  [/ground_duels?_won/, '_gd'], [/aerials?(_duels?)?_won/, '_ad'], [/^duels?_won$/, '_duel'], [/^accurate_passes$|^passes_accurate$/, '_pass'],
+  [/long_balls?_accurate|accurate_long/, 'long'], [/^saves$/, 'saves'], [/goals_conceded/, 'ga'], [/high_claim/, 'claims'],
+];
+function fmStats(list){
+  const out = {};
+  for (const [k, title, val, tot] of list || []){
+    let key = FM_MAP[fmNorm(title)];
+    if (!key){ const kk = String(k||'').toLowerCase().replace(/^.*\./, ''); key = FM_KEYS.find(([rx]) => rx.test(kk))?.[1]; }
+    const x = parseFloat(String(val).replace(',', '.'));
+    if (!key || key in out || !Number.isFinite(x)) continue;
+    out[key] = { v: x, of: tot!=null && Number.isFinite(+tot) ? +tot : null, pct: null };
+  }
+  return fmBuild(out);
+}
+const isFmData = (d) => d && typeof d==='object' && d.fm && Array.isArray(d.players);
+function applyFotMob(d){
+  if (!isFmData(d) || !d.players.length) throw new Error('bad');
+  stop(); newPlayers = 0;
+  const GPOS = { 0:'GK', 1:'CB', 2:'CM', 3:'ST' };
+  const prev = new Map(M.players.map(p => [p.pid, p]));
+  let list = d.players.map((q, i) => {
+    const r = fmStats(q.st), guess = q.gk ? 'GK' : (GPOS[q.u] || 'CM');
+    const pid = ensurePlayer(q.name, null, guess), old = prev.get(pid);
+    return { pid, pos: dbGet(pid)?.pos || guess, role: q.start ? 'start' : 'sub', min: Math.max(0, Math.min(130, r.min ?? (q.start ? 90 : 0))), rating: old?.rating || '', stats: r.stats, g: r.g||0, a: r.a||0, dur: old?.dur || M.seg, open:false, _i: i };
+  });
+  if (!list.some(p => p.role==='start')){ const top = new Set([...list].sort((a,b) => b.min-a.min || a._i-b._i).slice(0, 11)); list.forEach(p => p.role = top.has(p) ? 'start' : 'sub'); }
+  list = list.filter(p => p.role==='start' || p.min > 0);
+  list.sort((a,b) => (a.role===b.role ? 0 : a.role==='start' ? -1 : 1) || (a.role==='start' ? (POS_ORDER[a.pos]??20)-(POS_ORDER[b.pos]??20) : a._i-b._i));
+  list.forEach(p => delete p._i);
+  const same = d.matchId && M.fmId===String(d.matchId);
+  const short = (n) => isUtd(n) ? 'United' : String(n||'');
+  const oldOpp = M[oppSide()];
+  M.home = short(d.home); M.away = short(d.away);
+  if (d.hs!=null && d.as!=null && d.hs!=='' && d.as!=='') M.score = `${d.hs}–${d.as}`; else if (d.scoreStr) M.score = String(d.scoreStr).replace(/\s*[-–:]\s*/, '–');
+  const rd = String(d.round||'').trim();
+  M.comp = [d.comp, rd ? (/^\d+$/.test(rd) ? rd + '. forduló' : rd) : ''].filter(Boolean).join(' · ');
+  const dt = d.date ? new Date(d.date) : null; if (dt && !isNaN(dt)) M.date = dt.toLocaleDateString('hu-HU', { year:'numeric', month:'short', day:'numeric' });
+  const fo = String(d.formation||'').replace(/\s/g, ''); if (FORMATIONS[fo]) M.formation = fo;
+  if (d.coach){ const last = String(d.coach).trim().split(/\s+/).slice(-1)[0]; if (last && clubKey(last)!==clubKey(M.coach?.name||'')) M.coach = { name: last, rating:'', photo:'' }; }
+  if (clubKey(M[oppSide()])!==clubKey(oldOpp)) M.oppBadge = '';
+  if (M.mvp && !list.some(p => p.pid===M.mvp)) M.mvp = '';
+  M.players = list; M.fmId = String(d.matchId||''); if (!same) curId = null;
+  t = 0; syncMatchFields(); applyFormat(); renderPlist(); renderAdd(); renderDB(); refreshList(); layKey.bg = ''; draw();
+  const nS = list.filter(p => p.role==='start').length, nSt = list.filter(p => Object.keys(p.stats).length).length;
+  const msg = `${M.home} ${M.score} ${M.away}: ${list.length} játékos (${nS} kezdő, ${list.length-nS} csere), ${nSt} játékosnál statisztika.` + (newPlayers ? ` ${newPlayers} új név került a keretbe fotó nélkül.` : '');
+  const st = $('fmImpStatus'); if (st){ st.className = 'status ok'; st.textContent = msg; }
+  toast('FotMob-adatok betöltve'); autosave();
+  return msg;
+}
+function fmFromHash(){
+  if (!location.hash.startsWith('#fm=')) return;
+  let d = null; try { d = JSON.parse(decodeURIComponent(location.hash.slice(4))); } catch(e){}
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+  try { applyFotMob(d); } catch(e){ toast('A FotMob-adat hiányos, nem tudtam betölteni'); }
+}
+addEventListener('hashchange', fmFromHash);
+$('fmBm').onclick = (e) => { e.preventDefault(); toast('Ezt a gombot húzd a könyvjelzősávba, és a FotMob meccsoldalán kattints rá'); };
+function fmText(txt){ let d = null; try { d = JSON.parse(String(txt||'').trim()); } catch(e){} return isFmData(d) ? d : null; }
+$('btnFmClip').onclick = async () => {
+  const st = $('fmImpStatus'); st.className = 'status';
+  let txt = ''; try { txt = await navigator.clipboard.readText(); } catch(e){}
+  const d = fmText(txt);
+  if (d){ try { applyFotMob(d); } catch(e){ st.className = 'status err'; st.textContent = 'A FotMob-adat hiányos.'; } return; }
+  st.className = 'status err'; st.textContent = txt ? 'A vágólapon nem FotMob-adat van. Nyomd meg újra a könyvjelzőt a FotMob meccsoldalán.' : 'Nem fértem hozzá a vágólaphoz. Nyomd meg a Ctrl+V-t (Macen ⌘+V) itt az oldalon.';
+};
+document.addEventListener('paste', (e) => {
+  const el = e.target; if (el && (el.tagName==='TEXTAREA' || el.tagName==='INPUT')) return;
+  const d = fmText(e.clipboardData?.getData('text')); if (!d) return;
+  e.preventDefault(); try { applyFotMob(d); } catch(err){ toast('A FotMob-adat hiányos'); }
+});
 function loadMatch(v, id){
   if (!v || typeof v!=='object' || !Array.isArray(v.players)) throw new Error('bad');
   const players = v.players.slice(0,30).map(q => {
@@ -1800,11 +1896,11 @@ function loadMatch(v, id){
     const stats = {}; ALLSTATS.forEach(([k]) => { const x = q.stats?.[k]; if (x!==undefined && x!==null && x!=='' && Number.isFinite(+x)) stats[k] = +x; });
     return { pid, pos: POS.includes(q.pos) ? q.pos : (dbGet(pid)?.pos || 'CM'), role: q.role==='sub' ? 'sub' : 'start', min: Math.max(0, Math.min(130, +q.min||0)), rating: q.rating!==undefined ? String(q.rating) : '', stats, g: +q.g||0, a: +q.a||0, dur: clamp(+q.dur || +v.seg || 60, 2, DMAX), open:false };
   });
-  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0 } : { marks:{}, offset:0 }, players };
+  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', fmId: String(v.fmId||''), formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0 } : { marks:{}, offset:0 }, players };
   curId = id || null; stop(); t = 0; syncMatchFields(); applyFormat(); renderPlist(); renderAdd(); renderDB(); refreshList();
 }
 $('importFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadMatch(JSON.parse(await f.text())); toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('Ez nem Rating Lab meccsfájl'); } };
-$('btnPaste').onclick = () => { try { loadMatch(JSON.parse($('paste').value)); $('paste').value = ''; toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('A beillesztett szöveg nem érvényes meccsadat'); } };
+$('btnPaste').onclick = () => { try { const v = JSON.parse($('paste').value); if (isFmData(v)){ applyFotMob(v); $('paste').value = ''; return; } loadMatch(v); $('paste').value = ''; toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('A beillesztett szöveg nem érvényes meccsadat'); } };
 const exportBody = () => ({ app:'rating-lab', version:1, ...M, players: M.players.map(p => ({ pid:p.pid, name:fullOf(p), pos:p.pos, role:p.role, min:p.min, rating:p.rating, g:p.g, a:p.a, dur:pdur(p), stats:p.stats })) });
 $('btnExport').onclick = () => saveFile(`${slug(M.home+'-'+M.away)}.rating.json`, new Blob([JSON.stringify(exportBody(), null, 2)], { type:'application/json' }));
 $('btnNew').onclick = () => { stop(); curId = null; M = { home:'United', away:'', score:'', comp:'', date:'', format:M.format, seg:M.seg, brand:M.brand, players:[] }; syncMatchFields(); renderPlist(); renderAdd(); t = 0; draw(); refreshList(); toast('Új, üres meccs'); };
@@ -2005,8 +2101,8 @@ syncMatchFields(); applyFormat(); renderPlist(); renderAdd(); renderDB(); refres
 const _cl = clubFor(M.home) || clubFor(M.away); if (_cl) imgFrom(_cl.src);
 M.rec = M.rec || { marks:{}, offset:0 }; renderRec();
 photoImg('pochettino');
-restoreSession();
-window.__RL = { render: (tt) => render(tt, Math.floor(tt*30)), setRec: (b) => { recording = b; FCACHE.key = null; }, REC, recOn, get M(){ return M; }, seek(tt){ t = tt; draw(); }, segStart, gl:() => !!GL };
+restoreSession().then(fmFromHash, fmFromHash);
+window.__RL = { render: (tt) => render(tt, Math.floor(tt*30)), setRec: (b) => { recording = b; FCACHE.key = null; }, REC, recOn, get M(){ return M; }, seek(tt){ t = tt; draw(); }, segStart, gl:() => !!GL, applyFotMob };
 document.fonts.load('40px NK').then(() => Promise.all(['400 40px Geist','500 40px Geist','400 40px "Geist Mono"','500 40px "Geist Mono"','700 40px "Geist Mono"'].map(f => document.fonts.load(f)))).catch(()=>{}).then(() => { drawBack(); seekPlayer(8); });
 })();
 </script>

@@ -1,0 +1,84 @@
+// FotMob → Rating Lab bookmarklet. Runs on a FotMob match page, collects the match header, United's lineup
+// and every player's raw stats, and hands them to Rating Lab (new tab, data in the URL hash; also copied).
+// Mapping to Rating Lab's stat keys happens inside Rating Lab, so the bookmarklet rarely needs reinstalling.
+(async () => {
+  const RL = 'https://lopokus2-eng.github.io/rating-lab/';
+  const say = (m) => alert('FotMob → Rating Lab\n\n' + m);
+  if (!/fotmob\./.test(location.hostname)) return say('Ezt a könyvjelzőt a FotMob meccsoldalán nyomd meg (fotmob.com → a meccs).');
+  const mid = ((location.href.match(/#(\d{5,})/) || location.href.match(/\/match\/(\d{5,})/) || location.href.match(/matchId=(\d{5,})/) || [])[1]) || '';
+  const want = ['playerStats', 'lineup', 'general', 'header'];
+  const found = {};
+  const take = (o) => { if (!o || typeof o !== 'object') return; for (const k of want) if (!found[k] && o[k] && typeof o[k] === 'object') found[k] = o[k]; };
+  const scan = (o, depth, seen) => {
+    if (!o || typeof o !== 'object' || depth < 0 || seen.has(o)) return; seen.add(o);
+    if (o.$$typeof || o.nodeType) return;               // React elements and DOM nodes
+    take(o);
+    if (want.every(k => found[k])) return;
+    for (const k in o) { let v; try { v = o[k]; } catch (e) { continue; } if (v && typeof v === 'object') scan(v, depth - 1, seen); }
+  };
+  const okMatch = () => !mid || !found.general?.matchId || String(found.general.matchId) === mid;
+  // 1) server-rendered page data
+  try { const nd = window.__NEXT_DATA__; if (nd) scan(nd.props?.pageProps || nd, 6, new Set()); } catch (e) {}
+  if (!okMatch() || !found.playerStats) for (const k of want) delete found[k];
+  // 2) what the page is showing right now: the React tree's props
+  if (!found.playerStats) {
+    const seen = new Set(), fibers = new Set();
+    for (const el of [...document.querySelectorAll('main *, #__next *, body > div *')].slice(0, 4000)) {
+      const fk = Object.keys(el).find(k => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$')); if (!fk) continue;
+      let f = el[fk], n = 0;
+      while (f && n++ < 40) { if (fibers.has(f)) break; fibers.add(f); scan(f.memoizedProps, 4, seen); f = f.return; }
+      if (want.every(k => found[k])) break;
+    }
+  }
+  // 3) ask FotMob's own API (same site, so no CORS)
+  if (!found.playerStats && mid) {
+    for (const u of ['/api/data/matchDetails?matchId=', '/api/matchDetails?matchId=']) {
+      try { const r = await fetch(u + mid, { credentials: 'include' }); if (r.ok) { scan(await r.json(), 4, new Set()); if (found.playerStats) break; } } catch (e) {}
+    }
+  }
+  if (!found.playerStats) return say('Nem találtam a játékos-statisztikát ezen az oldalon.\n\nNyisd meg a meccs oldalát (lejátszott meccs), frissítsd (F5), várd meg, hogy betöltődjön, és nyomd meg újra.');
+
+  const g = found.general || {}, h = found.header || {}, T = h.teams || [];
+  const home = { name: g.homeTeam?.name || T[0]?.name || '', id: g.homeTeam?.id ?? T[0]?.id, score: T[0]?.score };
+  const away = { name: g.awayTeam?.name || T[1]?.name || '', id: g.awayTeam?.id ?? T[1]?.id, score: T[1]?.score };
+  const isU = (t) => t && (+t.id === 10260 || /manchester united|man utd|man united/i.test(t.name || ''));
+  const ut = isU(home) ? home : isU(away) ? away : null;
+  if (!ut) return say('Ez nem Manchester United-meccs (vagy nem derült ki, melyik csapat a United).');
+  const nm = (x) => typeof x === 'string' ? x : x?.fullName || [x?.firstName, x?.lastName].filter(Boolean).join(' ') || x?.name || '';
+  // lineup: new format (homeTeam/awayTeam with starters/subs) and the older one (lineup[] with players[][])
+  const L = found.lineup || {}; let starters = [], subs = [], formation = '', coach = '';
+  const lt = [L.homeTeam, L.awayTeam].find(t => t && (String(t.id) === String(ut.id) || isU(t)));
+  if (lt) { starters = lt.starters || []; subs = lt.subs || []; formation = lt.formation || ''; coach = nm(lt.coach?.name ?? lt.coach); }
+  else if (Array.isArray(L.lineup)) { const t = L.lineup.find(t => String(t.teamId) === String(ut.id) || isU({ name: t.teamName })); if (t) { starters = (t.players || []).flat(); subs = t.bench || []; formation = t.lineup || ''; coach = nm(t.coach?.name ?? t.coach); } }
+  const sIds = new Set(starters.map(p => String(p.id)));
+  const lineInfo = new Map([...starters, ...subs].map(p => [String(p.id), p]));
+  const players = [];
+  for (const [id, p] of Object.entries(found.playerStats)) {
+    const inL = lineInfo.has(String(p.id ?? id));
+    if (!p || !(inL || (p.teamId != null && String(p.teamId) === String(ut.id)))) continue;
+    const st = [];
+    for (const grp of p.stats || []) for (const [title, s] of Object.entries(grp.stats || {})) {
+      const v = s?.stat?.value ?? s?.value; if (v === undefined || v === null || typeof v === 'object') continue;
+      st.push([s?.key || '', title, v, s?.stat?.total ?? s?.total ?? null]);
+    }
+    const li = lineInfo.get(String(p.id ?? id)) || {};
+    players.push({ id: String(p.id ?? id), name: nm(p.name) || nm(li.name), start: sIds.has(String(p.id ?? id)), gk: !!(p.isGoalkeeper || li.usualPlayingPositionId === 0 || li.role === 'Keeper'), u: li.usualPlayingPositionId ?? null, pos: li.positionId ?? null, n: li.shirtNumber ?? li.shirt ?? null, st });
+  }
+  const order = new Map([...starters, ...subs].map((p, i) => [String(p.id), i]));
+  players.sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
+  const data = { fm: 1, matchId: String(g.matchId || mid || ''), home: home.name, away: away.name, hs: home.score ?? null, as: away.score ?? null, scoreStr: h.status?.scoreStr || '', comp: g.leagueName || g.parentLeagueName || '', round: g.leagueRoundName || g.matchRound || '', date: g.matchTimeUTCDate || g.matchTimeUTC || h.status?.utcTime || '', formation, coach, players };
+  const json = JSON.stringify(data);
+  try { await navigator.clipboard.writeText(json); } catch (e) {}
+  const url = RL + '#fm=' + encodeURIComponent(json);
+  const w = window.open(url, 'ratinglab');
+  if (w) return;
+  // popup blocked: offer a button (a click always may open a tab)
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;z-index:2147483647;right:20px;top:20px;background:#0D0E02;color:#fff;font:14px/1.4 system-ui,sans-serif;padding:16px 18px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:320px';
+  const p = document.createElement('div'); p.textContent = `${home.name} ${data.scoreStr || ''} ${away.name} · ${players.length} United-játékos adata kész.`;
+  const b = document.createElement('button'); b.textContent = 'Megnyitás a Rating Labban';
+  b.style.cssText = 'margin-top:10px;background:#DFFE02;color:#000;border:0;border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer';
+  b.onclick = () => { window.open(url, 'ratinglab'); box.remove(); };
+  const x = document.createElement('button'); x.textContent = '×'; x.style.cssText = 'position:absolute;right:6px;top:4px;background:none;border:0;color:#aaa;font-size:18px;cursor:pointer'; x.onclick = () => box.remove();
+  box.append(p, b, x); document.body.append(box);
+})();
