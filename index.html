@@ -718,6 +718,11 @@ function ratingShown(p, st, S){
   const f = Math.floor(st*14), salt = [...String(p.pid)].reduce((a, ch) => a + ch.charCodeAt(0), 0);
   return { txt: (4.5 + hash(f, salt)*5.4).toFixed(1), spin:true };
 }
+// the widest score of all ("0.0"…"9.9", "10") sets one size for every value: same size, same baseline, whatever is shown
+let _rfs = { k:'', v:0 };
+function ratingFs(g){ const k = fontsReady(); if (_rfs.k===k) return _rfs.v; let v = 632;
+  for (let a = 0; a <= 9; a++) for (let b = 0; b <= 9; b++) v = Math.min(v, fitPx(g, `${a}.${b}`, 632, 500, 'NK'));
+  v = Math.min(v, fitPx(g, '10', 632, 500, 'NK')); _rfs = { k, v }; return v; }
 function buildRating(p, prog, shown){
   const rs = shown ? shown.txt : ratingText(p, prog), key = [rs, fontsReady()].join('|'); if (layKey.rating===key) return false; layKey.rating = key;
   const c = LAY.rating, w = 662, h = 659; if (c.width!==w+2*W2.PADY){ c.width = w + 2*W2.PADY; c.height = h + 2*W2.PADY; }
@@ -725,7 +730,7 @@ function buildRating(p, prog, shown){
   g.fillStyle = FX.box; g.fillRect(0, 0, 661.4, 658.4);
   capText(g, 'PONTSZÁM', 86.2, 52.7 + 8.5, '400 24px "Geist Mono"', C.white, 'left');
   // one type size for every value (the widest two-digit score), so the number never changes size while it rolls
-  const s = rs ?? '–', fs = Math.min(fitPx(g, '8.8', 632, 500, 'NK'), fitPx(g, s, 632, 500, 'NK'));
+  const s = rs ?? '–', fs = Math.min(ratingFs(g), fitPx(g, s, 632, 500, 'NK'));
   capText(g, s, 330.7, 119.2 + 226.5, `${fs}px NK`, rs===null ? 'rgba(223,254,2,0.25)' : C.accent, 'center');
   return true;
 }
