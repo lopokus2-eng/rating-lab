@@ -411,7 +411,7 @@ function events(){
   const ev = [{ t:.35, type:'bass' }];
   const wide = true;
   rated().forEach((p,k) => { const s = segStart(k), S = pdur(p);
-    if (wide){ ev.push({ t:s, type:'whin' }); ev.push({ t:s+.02, type:'bass' }); ev.push({ t:s+S-W2.tOut, type:'whout' }); }
+    if (wide){ ev.push({ t:s, type:'whin' }); ev.push({ t:s+.02, type:'bass' }); ev.push({ t:s+revealAt(S), type:'lock' }); ev.push({ t:s+S-W2.tOut, type:'whout' }); }
     else { ev.push({ t:s+.4, type:'whin' }); ev.push({ t:s+.72, type:'bass' }); } });
   const o0 = segStart(rated().length), l0 = o0 + luStart();
   if (luStart() > 0) xiList().forEach((p, i) => ev.push({ t: o0 + xiT0(i), type:'whin' }));
@@ -707,14 +707,25 @@ function buildFront(p, noPos){
   return true;
 }
 const ratingText = (p, prog) => { const n = rnum(p.rating); if (n===null) return null; const fin = fmtRating(p.rating); if (prog>=1) return fin; const dec = fin.includes('.') ? 1 : 0; return (n*prog).toFixed(dec); };
-function buildRating(p, prog){
-  const rs = ratingText(p, prog), key = [rs, fontsReady()].join('|'); if (layKey.rating===key) return false; layKey.rating = key;
+// the score is kept back: it shuffles, rests on a "?" now and then, and lands REV.before seconds before the next player
+const REV = { before:20, lead:.3, spin:2.5, q:5, run:1.8, pop:.4 };
+const revealAt = (S) => S >= REV.before + 8 ? S - REV.before : Math.max(1.2, S*.45);
+function ratingShown(p, st, S){
+  const R = revealAt(S);
+  if (st >= R) return { txt: ratingText(p, 1), lock: st - R };
+  const cyc = REV.spin + REV.q, ph = (st - REV.lead) % cyc;
+  if (st >= REV.lead && st < R - REV.run && ph >= REV.spin) return { txt:'?', q:true };
+  const f = Math.floor(st*14), salt = [...String(p.pid)].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  return { txt: (4.5 + hash(f, salt)*5.4).toFixed(1), spin:true };
+}
+function buildRating(p, prog, shown){
+  const rs = shown ? shown.txt : ratingText(p, prog), key = [rs, fontsReady()].join('|'); if (layKey.rating===key) return false; layKey.rating = key;
   const c = LAY.rating, w = 662, h = 659; if (c.width!==w+2*W2.PADY){ c.width = w + 2*W2.PADY; c.height = h + 2*W2.PADY; }
   const g = c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,c.width,c.height); g.translate(W2.PADY, W2.PADY);
   g.fillStyle = FX.box; g.fillRect(0, 0, 661.4, 658.4);
   capText(g, 'PONTSZÁM', 86.2, 52.7 + 8.5, '400 24px "Geist Mono"', C.white, 'left');
   const s = rs ?? '–', fs = fitPx(g, s, 632, 500, 'NK');
-  capText(g, s, 330.7, 119.2 + 226.5, `${fs}px NK`, rs===null ? 'rgba(223,254,2,0.25)' : C.accent, 'center');
+  capText(g, s, 330.7, 119.2 + 226.5, `${fs}px NK`, rs===null ? 'rgba(223,254,2,0.25)' : shown?.spin ? 'rgba(223,254,2,0.55)' : C.accent, 'center');
   return true;
 }
 
@@ -771,8 +782,8 @@ function drawCardWide(k, st, frame){
   const pin = clamp(st/W2.tIn, 0, 1), pout = clamp((st - (S - W2.tOut))/W2.tOut, 0, 1);
   const th = pout > 0 ? -W2.thOut*easeInCubic(pout) : W2.th0*(1 - easeOutQuart(pin));
   const slide = clamp(W2.slideC + (W2.slideC - W2.slideL)*(-th/W2.th0), W2.slideL, 0);
-  const rprog = easeOut(clamp((st - .1)/.95, 0, 1));
-  const ch = [buildBg(p), buildPhoto(p, slide), buildFront(p), buildRating(p, rprog)];
+  const shown = ratingShown(p, st, S), pop = shown.lock!==undefined && shown.lock < REV.pop ? 1 + .12*Math.sin(Math.PI*shown.lock/REV.pop) : 1;
+  const ch = [buildBg(p), buildPhoto(p, slide), buildFront(p), buildRating(p, 1, shown)];
   const lw = W2.CW + 2*W2.PAD, lh = W2.CH + 2*W2.PADY, lx = -W2.CW/2 - W2.PAD, ly = -W2.CH/2 - W2.PADY;
   const G = geo(), cs = G.card.s, ccx = G.card.x + 524*cs, ccy = G.card.y + 870*cs, rs = G.rating.s;
   const rw = 662 + 2*W2.PADY, rcx = G.rating.x + 330.7*rs, rcy = G.rating.y + 329.2*rs;
@@ -782,7 +793,7 @@ function drawCardWide(k, st, frame){
     GL.quad('bg', layerPts(lx, ly, lw, lh, 0, th, ccx, ccy, W2.R, cs));
     GL.quad('photo', layerPts(lx, ly, lw, lh, W2.zPhoto, th, ccx, ccy, W2.R, cs));
     GL.quad('front', layerPts(lx, ly, lw, lh, W2.zFront, th, ccx, ccy, W2.R, cs));
-    GL.quad('rating', layerPts(-rw/2, -rw/2, rw, rw, 0, th, rcx, rcy, 180, rs));
+    GL.quad('rating', layerPts(-rw/2, -rw/2, rw, rw, 0, th, rcx, rcy, 180, rs*pop));
     ctx.drawImage(GL.canvas, 0, 0, L.W, L.H);
   } else {
     // 2D fallback: horizontal squash + layer offset
@@ -1135,7 +1146,8 @@ function staticKey(tt){
   if (!recording) return null; const n = rated().length; if (tt < INTRO || !n) return null;
   const k = idxAt(tt); if (k < 0 || k >= n) return null;
   const st = tt - segStart(k), S = pdur(rated()[k]); if (st < STATIC_IN || st > S - W2.tOut - .1) return null;
-  return `${k}|${M.format}|${cv.width}x${cv.height}`;
+  const r = ratingShown(rated()[k], st, S); if (r.lock!==undefined && r.lock < REV.pop + .05) return null;
+  return `${k}|${M.format}|${cv.width}x${cv.height}|${r.txt}`;
 }
 function buildCache(tt, frame, key){
   NOBG = true; NOVID = true;
@@ -1192,6 +1204,13 @@ function applyFormat(){ L = layout(M.format); cv.width = Math.round(L.W*L.scale)
 
 // ---------- sound (Web Audio, synthesized) ----------
 function noiseBuf(ac, sec){ const b = ac.createBuffer(1, Math.ceil(ac.sampleRate*sec), ac.sampleRate), d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1; return b; }
+function sfxLock(ac, when, out){ // short, soft "the score is in": a click with a small low thump
+  const g = ac.createGain(); g.gain.value = .55; g.connect(out);
+  const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(1500, when); o.frequency.exponentialRampToValueAtTime(700, when+.05);
+  const go = ac.createGain(); go.gain.setValueAtTime(.0001, when); go.gain.exponentialRampToValueAtTime(.35, when+.004); go.gain.exponentialRampToValueAtTime(.0001, when+.09); o.connect(go); go.connect(g); o.start(when); o.stop(when+.12);
+  const b = ac.createOscillator(); b.type = 'sine'; b.frequency.setValueAtTime(150, when); b.frequency.exponentialRampToValueAtTime(60, when+.2);
+  const gb = ac.createGain(); gb.gain.setValueAtTime(.0001, when); gb.gain.exponentialRampToValueAtTime(.7, when+.008); gb.gain.exponentialRampToValueAtTime(.0001, when+.3); b.connect(gb); gb.connect(g); b.start(when); b.stop(when+.32);
+}
 function sfxBass(ac, when, out){ // deep boom with a long, slow tail (~3 s)
   const g = ac.createGain(); g.connect(out);
   g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(1.0, when+.03); g.gain.setTargetAtTime(0.0001, when+.35, .75);
@@ -1231,7 +1250,7 @@ function scheduleAll(ac, out, from, base, sfx = true){
     const src = ac.createBufferSource(); src.buffer = c.buf; const g = ac.createGain(); g.gain.value = 1; src.connect(g); g.connect(out);
     src.start(base + Math.max(0, ts - from), Math.max(0, from - ts)); }
   if (!sfx) return;
-  for (const e of events()){ if (e.t < from - .02) continue; const when = base + (e.t - from); if (e.type==='bass') sfxBass(ac, when, out); else if (e.type==='whsoft'){ const g = ac.createGain(); g.gain.value = .4; g.connect(out); sfxWhoosh(ac, when, g, .8, 'in'); } else sfxWhoosh(ac, when, out, e.type==='whout' ? W2.tOut : W2.tIn, e.type==='whout' ? 'out' : 'in'); }
+  for (const e of events()){ if (e.t < from - .02) continue; const when = base + (e.t - from); if (e.type==='bass') sfxBass(ac, when, out); else if (e.type==='lock') sfxLock(ac, when, out); else if (e.type==='whsoft'){ const g = ac.createGain(); g.gain.value = .4; g.connect(out); sfxWhoosh(ac, when, g, .8, 'in'); } else sfxWhoosh(ac, when, out, e.type==='whout' ? W2.tOut : W2.tIn, e.type==='whout' ? 'out' : 'in'); }
 }
 let actx = null, liveBus = null;
 function startSound(from){
