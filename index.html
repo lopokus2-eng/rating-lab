@@ -594,7 +594,7 @@ const W2 = {
   tIn:1.05, tOut:.5,                   // seconds
   f:5200, R:240,                       // focal length, sphere radius behind the card
   zPhoto:-60, zFront:-240,             // layer depth (negative = towards the viewer)
-  PAD:260, PADY:40,
+  PAD:260, PADY:40, TOP:460,           // TOP: room above the card for big hair (photo layer only)
   slideL:-270, slideC:-135,            // photo x inside the card: left-most · optical centre
 };
 const crestImg = (() => { const i = new Image(); i.onload = () => { try { draw(); } catch(e){} }; i.src = UTD_CREST; return i; })();
@@ -662,7 +662,9 @@ function drawCounter(k, n){
 // ---------- card layers (offscreen canvases) ----------
 const LAY = { bg:document.createElement('canvas'), photo:document.createElement('canvas'), front:document.createElement('canvas'), rating:document.createElement('canvas') };
 const layKey = { bg:'', photo:'', front:'', rating:'' };
-function layerCanvas(c){ const w = W2.CW + 2*W2.PAD, h = W2.CH + 2*W2.PADY; if (c.width!==w || c.height!==h){ c.width = w; c.height = h; } const g = c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,w,h); g.translate(W2.PAD, W2.PADY); return g; }
+function layerCanvas(c, top = W2.PADY){ const w = W2.CW + 2*W2.PAD, h = W2.CH + W2.PADY + top; if (c.width!==w || c.height!==h){ c.width = w; c.height = h; } const g = c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,w,h); g.translate(W2.PAD, top); return g; }
+// photo clip: the card below its yellow top, and everything above it, so a head (or big hair) may rise out of the card
+function headClip(c, w, h, r, bgY, padX, top){ c.beginPath(); c.rect(-padX, -top, w + 2*padX, bgY + top); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h - r); c.arcTo(w, h, w - r, h, r); c.lineTo(r, h); c.arcTo(0, h, 0, h - r, r); c.closePath(); c.clip(); }
 const fontsReady = () => document.fonts ? document.fonts.status : 'loaded';
 function buildBg(p){
   const key = [crestImg.complete, fontsReady()].join('|'); if (layKey.bg===key) return false; layKey.bg = key;
@@ -676,8 +678,8 @@ function buildBg(p){
 }
 function buildPhoto(p, slide){
   const im = photoImg(p.pid), key = [p.pid, !!im, slide.toFixed(1)].join('|'); if (layKey.photo===key) return false; layKey.photo = key;
-  const c = layerCanvas(LAY.photo), w = W2.CW, h = W2.CH;
-  c.save(); rrBottom(c, 0, 0, w, h, 88); c.clip();
+  const c = layerCanvas(LAY.photo, W2.TOP), w = W2.CW, h = W2.CH;
+  c.save(); headClip(c, w, h, 88, W2.bgY, W2.PAD, W2.TOP);
   if (im){ const pw = 1318.6, ph = pw*im.naturalHeight/im.naturalWidth; c.drawImage(im, slide, -57.5 + pw*815/598 - ph, pw, ph); }
   else silhouette(c, 100, 120, w-200, h*.75);
   c.fillStyle = cardGrad(c, 1062, h); c.fillRect(0, 1062, w, h-1062);
@@ -784,7 +786,6 @@ function layerPts(x0, y0, w, h, z, th, cx, cy, R, sc = 1){ return [[x0,y0],[x0+w
 function drawCardWide(k, st, frame){
   const p = rated()[k], n = rated().length, S = pdur(p);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, L.W, L.H);
-  drawHeader2(k, n);
   const pin = clamp(st/W2.tIn, 0, 1), pout = clamp((st - (S - W2.tOut))/W2.tOut, 0, 1);
   const th = pout > 0 ? -W2.thOut*easeInCubic(pout) : W2.th0*(1 - easeOutQuart(pin));
   const slide = clamp(W2.slideC + (W2.slideC - W2.slideL)*(-th/W2.th0), W2.slideL, 0);
@@ -797,16 +798,17 @@ function drawCardWide(k, st, frame){
     const tf = ctx.getTransform(), px = Math.min(1, Math.hypot(tf.a, tf.b)); GL.begin(L.W, L.H, Math.round(L.W*px), Math.round(L.H*px));
     ['bg','photo','front','rating'].forEach((nm,i) => { if (ch[i] || !GL['up_'+nm]){ GL.upload(nm, LAY[nm]); GL['up_'+nm] = 1; } });
     GL.quad('bg', layerPts(lx, ly, lw, lh, 0, th, ccx, ccy, W2.R, cs));
-    GL.quad('photo', layerPts(lx, ly, lw, lh, W2.zPhoto, th, ccx, ccy, W2.R, cs));
+    GL.quad('photo', layerPts(lx, ly - W2.TOP + W2.PADY, lw, lh + W2.TOP - W2.PADY, W2.zPhoto, th, ccx, ccy, W2.R, cs));
     GL.quad('front', layerPts(lx, ly, lw, lh, W2.zFront, th, ccx, ccy, W2.R, cs));
     GL.quad('rating', layerPts(-rw/2, -rw/2, rw, rw, 0, th, rcx, rcy, 180, rs*pop));
     ctx.drawImage(GL.canvas, 0, 0, L.W, L.H);
   } else {
     // 2D fallback: horizontal squash + layer offset
     const co = Math.cos(th), s = Math.sin(th);
-    [['bg',0],['photo',W2.zPhoto],['front',W2.zFront]].forEach(([nm,z]) => { ctx.save(); ctx.translate(ccx + (z - W2.R)*s*cs, ccy); ctx.scale(co*cs, cs); ctx.drawImage(LAY[nm], lx, ly); ctx.restore(); });
+    [['bg',0],['photo',W2.zPhoto],['front',W2.zFront]].forEach(([nm,z]) => { ctx.save(); ctx.translate(ccx + (z - W2.R)*s*cs, ccy); ctx.scale(co*cs, cs); ctx.drawImage(LAY[nm], lx, nm==='photo' ? ly - W2.TOP + W2.PADY : ly); ctx.restore(); });
     ctx.save(); ctx.translate(rcx - 180*s*rs, rcy); ctx.scale(co*rs, rs); ctx.drawImage(LAY.rating, -rw/2, -rw/2); ctx.restore();
   }
+  drawHeader2(k, n);   // over the card: a tall head of hair goes behind the scoreboard instead of being cut off
   drawPanel2(p, st, 1 - ease(pout));
   if (INNER){ drawRecVideo(2557, 599, 622, 466, 28); drawPoweredBy(2858, 1190); } else drawPoweredBy(G.tag.x, G.tag.y, G.tag.s);
 }
@@ -861,7 +863,7 @@ function drawPanel2(p, st, ex){
 
 // ---------- summary: formation on a pitch (Figma "lineup-screen", 3474×2292) ----------
 const FORMATIONS = { '4-2-3-1':[4,2,3,1], '4-3-3':[4,3,3], '4-4-2':[4,4,2], '3-4-2-1':[3,4,2,1], '3-4-3':[3,4,3], '3-5-2':[3,5,2], '5-3-2':[5,3,2] };
-const MC = { w:251.2, h:397.9, bgY:59.4, r:21.1, s:251.2/1048, RS:1.6, PAD:70, PADY:12 };   // mini card
+const MC = { w:251.2, h:397.9, bgY:59.4, r:21.1, s:251.2/1048, RS:1.6, PAD:70, PADY:12, TOP:112 };   // mini card
 const ROWY = { 4:[1141, 714, 403, 12], 3:[1141, 590, 12], 2:[1141, 400] };
 const ROWDX = { 1:0, 2:651, 3:614.5, 4:651, 5:520, 6:430 };
 const sideOf = (pos) => /^L/.test(pos) ? -1 : /^R/.test(pos) ? 1 : 0;
@@ -907,15 +909,16 @@ const lineupT0 = (s) => s.bench ? 2.35 + s.i*.06 : .55 + s.row*.35 + s.i*.06;
 
 // mini card layers
 const MINI = new Map();   // key → canvas
-function miniCanvas(key){ let c = MINI.get(key); if (!c){ c = document.createElement('canvas'); c.width = Math.round((MC.w + 2*MC.PAD)*MC.RS); c.height = Math.round((MC.h + 2*MC.PADY)*MC.RS); MINI.set(key, c); c._k = ''; } return c; }
-function miniCtx(c){ const g = c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,c.width,c.height); g.setTransform(MC.RS,0,0,MC.RS,MC.PAD*MC.RS,MC.PADY*MC.RS); return g; }
+const mTop = (key) => key.startsWith('mp_') ? MC.TOP : MC.PADY;
+function miniCanvas(key){ let c = MINI.get(key); if (!c){ c = document.createElement('canvas'); c.width = Math.round((MC.w + 2*MC.PAD)*MC.RS); c.height = Math.round((MC.h + MC.PADY + mTop(key))*MC.RS); c._top = mTop(key); MINI.set(key, c); c._k = ''; } return c; }
+function miniCtx(c){ const g = c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,c.width,c.height); g.setTransform(MC.RS,0,0,MC.RS,MC.PAD*MC.RS,(c._top ?? MC.PADY)*MC.RS); return g; }
 function miniBg(){
   const c = miniCanvas('mbg'); if (c._k==='1') return false; c._k = '1'; const g = miniCtx(c), y = MC.bgY, h = MC.h - y;
   g.save(); rrc(g, 0, y, MC.w, h, MC.r); g.clip(); g.fillStyle = C.accent; g.fillRect(0, y, MC.w, h); g.fillStyle = cardGrad(g, y, y + h); g.fillRect(0, y, MC.w, h); g.restore(); return true;
 }
 function miniPhoto(p, slide){
   const c = miniCanvas('mp_' + p.pid), im = p.photoSrc ? imgFrom(p.photoSrc) : photoImg(p.pid), k = [!!im, slide.toFixed(1), (p.photoSrc||'').length].join('|'); if (c._k===k) return false; c._k = k;
-  const g = miniCtx(c); g.save(); rrBottom(g, 0, 0, MC.w, MC.h, MC.r); g.clip();
+  const g = miniCtx(c); g.save(); headClip(g, MC.w, MC.h, MC.r, MC.bgY, MC.PAD, MC.TOP);
   if (im){ const pw = 316.4, ph = pw*im.naturalHeight/im.naturalWidth; g.drawImage(im, slide, -13.8 + pw*815/598 - ph, pw, ph); }
   else silhouette(g, 25, 40, MC.w - 50, MC.h*.7);
   g.fillStyle = cardGrad(g, 254.8, MC.h); g.fillRect(0, 254.8, MC.w, MC.h - 254.8); g.restore(); return true;
@@ -974,13 +977,13 @@ function drawLineup(st, noBg){
       ['mp_','mf_'].forEach(pre => { const c = MINI.get(pre + s.p.pid); if (c._up !== c._k){ GL.upload(pre + s.p.pid, c); c._up = c._k; } });
       const cx = s.x + MC.w/2, cy = s.y + MC.h/2;
       GL.quad('mbg', layerPts(lx, ly, lw, lh, 0, th, cx, cy, W2.R, sc));
-      GL.quad('mp_' + s.p.pid, layerPts(lx, ly, lw, lh, W2.zPhoto, th, cx, cy, W2.R, sc));
+      GL.quad('mp_' + s.p.pid, layerPts(lx, ly - (MC.TOP - MC.PADY)/sc, lw, lh + (MC.TOP - MC.PADY)/sc, W2.zPhoto, th, cx, cy, W2.R, sc));
       GL.quad('mf_' + s.p.pid, layerPts(lx, ly, lw, lh, W2.zFront, th, cx, cy, W2.R, sc));
     });
     ctx.drawImage(GL.canvas, 0, 0, 3474, 2292);
   } else {
     vis.forEach(({ s, th }) => { const co = Math.cos(th), cx = s.x + MC.w/2, cy = s.y + MC.h/2;
-      ['mbg', 'mp_' + s.p.pid, 'mf_' + s.p.pid].forEach(nm => { const c = MINI.get(nm); ctx.save(); ctx.translate(cx, cy); ctx.scale(co, 1); ctx.drawImage(c, -(MC.w/2 + MC.PAD), -(MC.h/2 + MC.PADY), MC.w + 2*MC.PAD, MC.h + 2*MC.PADY); ctx.restore(); }); });
+      ['mbg', 'mp_' + s.p.pid, 'mf_' + s.p.pid].forEach(nm => { const c = MINI.get(nm), tp = c._top ?? MC.PADY; ctx.save(); ctx.translate(cx, cy); ctx.scale(co, 1); ctx.drawImage(c, -(MC.w/2 + MC.PAD), -(MC.h/2 + tp), MC.w + 2*MC.PAD, MC.h + MC.PADY + tp); ctx.restore(); }); });
   }
   ctx.restore();
 }
@@ -1005,13 +1008,13 @@ function drawXI(os){
     const tf = ctx.getTransform(), px = Math.min(1, Math.hypot(tf.a, tf.b)); GL.begin(3474, 2292, Math.round(3474*px), Math.round(2292*px));
     ['bg','photo','front','rating'].forEach((nm,k) => { if (ch[k] || !GL['up_'+nm]){ GL.upload(nm, LAY[nm]); GL['up_'+nm] = 1; } });
     GL.quad('bg', layerPts(lx, ly, lw, lh, 0, th, XG.cx, XG.cy, W2.R, XG.cs));
-    GL.quad('photo', layerPts(lx, ly, lw, lh, W2.zPhoto, th, XG.cx, XG.cy, W2.R, XG.cs));
+    GL.quad('photo', layerPts(lx, ly - W2.TOP + W2.PADY, lw, lh + W2.TOP - W2.PADY, W2.zPhoto, th, XG.cx, XG.cy, W2.R, XG.cs));
     GL.quad('front', layerPts(lx, ly, lw, lh, W2.zFront, th, XG.cx, XG.cy, W2.R, XG.cs));
     GL.quad('rating', layerPts(-rw/2, -rw/2, rw, rw, 0, th*.85, XG.rx, XG.ry, 180, XG.rs));
     ctx.drawImage(GL.canvas, 0, 0, 3474, 2292);
   } else {
     const co = Math.cos(th), sn = Math.sin(th);
-    [['bg',0],['photo',W2.zPhoto],['front',W2.zFront]].forEach(([nm,z]) => { ctx.save(); ctx.translate(XG.cx + (z - W2.R)*sn*XG.cs, XG.cy); ctx.scale(co*XG.cs, XG.cs); ctx.drawImage(LAY[nm], lx, ly); ctx.restore(); });
+    [['bg',0],['photo',W2.zPhoto],['front',W2.zFront]].forEach(([nm,z]) => { ctx.save(); ctx.translate(XG.cx + (z - W2.R)*sn*XG.cs, XG.cy); ctx.scale(co*XG.cs, XG.cs); ctx.drawImage(LAY[nm], lx, nm==='photo' ? ly - W2.TOP + W2.PADY : ly); ctx.restore(); });
     ctx.save(); ctx.translate(XG.rx - 180*sn*XG.rs, XG.ry); ctx.scale(Math.cos(th*.85)*XG.rs, XG.rs); ctx.drawImage(LAY.rating, -rw/2, -rw/2); ctx.restore();
   }
   ctx.restore();
