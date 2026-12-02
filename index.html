@@ -724,8 +724,9 @@ function buildRating(p, prog, shown){
   const g = c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,c.width,c.height); g.translate(W2.PADY, W2.PADY);
   g.fillStyle = FX.box; g.fillRect(0, 0, 661.4, 658.4);
   capText(g, 'PONTSZÁM', 86.2, 52.7 + 8.5, '400 24px "Geist Mono"', C.white, 'left');
-  const s = rs ?? '–', fs = fitPx(g, s, 632, 500, 'NK');
-  capText(g, s, 330.7, 119.2 + 226.5, `${fs}px NK`, rs===null ? 'rgba(223,254,2,0.25)' : shown?.spin ? 'rgba(223,254,2,0.55)' : C.accent, 'center');
+  // one type size for every value (the widest two-digit score), so the number never changes size while it rolls
+  const s = rs ?? '–', fs = Math.min(fitPx(g, '8.8', 632, 500, 'NK'), fitPx(g, s, 632, 500, 'NK'));
+  capText(g, s, 330.7, 119.2 + 226.5, `${fs}px NK`, rs===null ? 'rgba(223,254,2,0.25)' : C.accent, 'center');
   return true;
 }
 
@@ -782,7 +783,7 @@ function drawCardWide(k, st, frame){
   const pin = clamp(st/W2.tIn, 0, 1), pout = clamp((st - (S - W2.tOut))/W2.tOut, 0, 1);
   const th = pout > 0 ? -W2.thOut*easeInCubic(pout) : W2.th0*(1 - easeOutQuart(pin));
   const slide = clamp(W2.slideC + (W2.slideC - W2.slideL)*(-th/W2.th0), W2.slideL, 0);
-  const shown = ratingShown(p, st, S), pop = shown.lock!==undefined && shown.lock < REV.pop ? 1 + .12*Math.sin(Math.PI*shown.lock/REV.pop) : 1;
+  const shown = ratingShown(p, st, S), pop = 1;
   const ch = [buildBg(p), buildPhoto(p, slide), buildFront(p), buildRating(p, 1, shown)];
   const lw = W2.CW + 2*W2.PAD, lh = W2.CH + 2*W2.PADY, lx = -W2.CW/2 - W2.PAD, ly = -W2.CH/2 - W2.PADY;
   const G = geo(), cs = G.card.s, ccx = G.card.x + 524*cs, ccy = G.card.y + 870*cs, rs = G.rating.s;
