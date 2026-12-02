@@ -864,6 +864,22 @@ function lineupSlots(){
     const dx = ROWDX[row.length] ?? 520;
     row.forEach((p, i) => slots.push({ p, x: 1612 + (i - (row.length-1)/2)*dx, y: ys[r], row: r+1, i }));
   });
+  // no card may hang over the one below it: rows whose cards stand at the same x get a full card height between them
+  // (e.g. the middle centre-back over the keeper in a back three); rows that stand offset may stay closer, as designed
+  const lv = [...new Set(slots.map(s => s.row))].sort((a,b) => a - b), xsOf = (r) => slots.filter(s => s.row===r).map(s => s.x), yOf = (r) => slots.find(s => s.row===r).y;
+  if (lv.length > 1){
+    const need = [], g0 = [];
+    for (let k = 1; k < lv.length; k++){
+      const A = xsOf(lv[k-1]), B = xsOf(lv[k]), hit = A.some(x => B.some(y => Math.abs(x - y) < MC.w + 12));
+      need.push(hit ? MC.h + 14 : 240); g0.push(yOf(lv[k-1]) - yOf(lv[k]));
+    }
+    const span = yOf(lv[0]) - 12, g = g0.map((d, k) => Math.max(d, need[k]));
+    let over = g.reduce((a,b) => a + b, 0) - span;
+    if (over > 0){ const slack = g.map((d, k) => d - need[k]), tot = slack.reduce((a,b) => a + b, 0); if (tot > 0){ const f = Math.min(1, over/tot); g.forEach((d, k) => g[k] = d - slack[k]*f); over -= Math.min(over, tot); } }
+    if (over > 0){ const f = span/(span + over); g.forEach((d, k) => g[k] = d*f); }
+    let y = yOf(lv[0]); const Y = { [lv[0]]: y }; lv.slice(1).forEach((r, k) => { y -= g[k]; Y[r] = y; });
+    slots.forEach(s => s.y = Y[s.row]);
+  }
   const bench = M.players.filter(p => p.role==='sub' && (+p.min||0) > 0).slice(0, 7), bdx = bench.length > 5 ? 290 : 311.2;
   const coach = coachObj(); if (coach) slots.push({ p:coach, x:393, y:1841, row: rows.length + 1, i:0, bench:true });
   bench.forEach((p, i) => slots.push({ p, x: 1737.6 - MC.w/2 + (i - (bench.length-1)/2)*bdx, y: 1841, row: rows.length + 1, i: i + (coach ? 1 : 0), bench:true }));
@@ -926,7 +942,8 @@ function drawLineup(st, noBg){
   if (luStart() > 0){ const z = 1.06 - .06*easeOut(clamp((st - .1)/.6, 0, 1)); ctx.translate(1737*(1 - z), 1146*(1 - z)); ctx.scale(z, z); }
   drawPitch(easeOut(clamp(st/.6, 0, 1)));
   // paint order as in the design: lower cards first, the attacking-midfield row on top of its neighbours
-  const slots = lineupSlots().sort((a,b) => (a.y===403 ? 1e4 : -a.y) - (b.y===403 ? 1e4 : -b.y));
+  const ALL = lineupSlots(), nR = (FORMATIONS[M.formation] || FORMATIONS['4-2-3-1']).length, top2 = nR===4 ? 3 : -1;
+  const slots = ALL.sort((a,b) => (a.row===top2 && !a.bench ? 1e4 : -a.y) - (b.row===top2 && !b.bench ? 1e4 : -b.y));
   const vis = [];
   miniBg();
   slots.forEach(s => { const lt = st - lineupT0(s); if (lt < 0) return;
