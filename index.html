@@ -1268,6 +1268,14 @@ function play(from){
 }
 function stop(){ playing = false; cancelAnimationFrame(raf); stopSound(); try { REC.vid?.pause(); } catch(e){} $('btnPlay').textContent = '▶ Lejátszás'; }
 $('btnPlay').onclick = () => { if (playing) stop(); else if (!recording) play(t < total()-.05 ? t : 0); };
+// Space: play / pause (not while typing in a field or a video player has the focus)
+document.addEventListener('keydown', (e) => {
+  if (e.code!=='Space' && e.key!==' ') return; if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = e.target, tag = el?.tagName;
+  if (tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT' || tag==='VIDEO' || tag==='AUDIO' || el?.isContentEditable) return;
+  e.preventDefault(); if (tag==='BUTTON' || el?.getAttribute?.('role')==='button') el.blur?.();
+  $('btnPlay').click();
+});
 $('scrub').oninput = (e) => { stop(); t = e.target.value/1000*total(); draw(); };
 $('sound').onchange = () => { savePrefs(); if (playing){ const tt = t; stop(); play(tt); } };
 function seekPlayer(k){ const j = rated().indexOf(M.players[k]); if (j<0) return; stop(); t = segStart(j) + Math.min(2.4, pdur(rated()[j])-.5); draw(); }
