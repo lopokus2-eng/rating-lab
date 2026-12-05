@@ -133,6 +133,11 @@ input[type=range]{flex:1 1 180px;accent-color:var(--accent);min-width:120px}
 .ps{position:relative;min-width:0;border-right:2px solid #000;background:var(--panel);display:flex;flex-direction:column;justify-content:center;padding:0 8px;cursor:pointer;overflow:visible}
 .ps b{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps span{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.camframe{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-top:6px}
+.camframe .camgrp{display:flex;flex-direction:column;gap:4px}
+.camframe .camgrp label{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}
+.camframe input[type=range]{width:100%;accent-color:var(--accent)}
+.camframe #btnCamReset{grid-column:1/-1;justify-self:start}
 .ps .rv{position:absolute;top:4px;bottom:4px;width:2px;margin-left:-1px;background:var(--accent);border-radius:1px;pointer-events:none}
 .ps.fixed{background:#0C0E02;cursor:default}
 .ps.fixed b{color:var(--muted)}
@@ -238,6 +243,24 @@ details.old[open]>summary{margin-bottom:10px}
         <div class="addrow" id="recSyncRow" hidden><label class="label" for="recOffset" style="margin:0">Hang eltolása (mp)</label><input id="recOffset" class="min" inputmode="decimal" style="width:80px"><button class="btn sm" id="btnSync">Automatikus szinkron</button></div>
         <div class="status" id="recStatus"></div>
         <video id="recPrev" controls playsinline muted hidden></video>
+        <div class="label" style="margin-top:6px">Ketten az adásban</div>
+        <p class="hint">Ha két kamerával vettétek fel, töltsd be a második videót is: a kamerakép helyén két kör lesz egymás mellett, egyikben az egyik, másikban a másik beszélő. A két videót a hangjuk alapján összeszinkronizálom.</p>
+        <div class="chiprow"><label class="btn sm" for="recVid2In">2. videó betöltése</label><input type="file" id="recVid2In" accept="video/*,.mov,.mp4,.m4v,.webm" hidden><button class="btn sm" id="btnRec2Del" hidden>2. videó levétele</button></div>
+        <div class="recfiles"><span id="recVid2Name">Nincs 2. videó</span></div>
+        <div class="addrow" id="rec2Row" hidden><label class="label" for="recOffset2" style="margin:0">2. videó eltolása (mp)</label><input id="recOffset2" class="min" inputmode="decimal" style="width:80px"><button class="btn sm" id="btnSync2">Automatikus szinkron</button></div>
+        <div class="status" id="rec2Status"></div>
+        <label class="chk" id="camSplitRow"><input type="checkbox" id="camSplit"> Egy videón vagytok ketten: két kör ugyanabból a videóból</label>
+        <div id="camFrame" class="camframe" hidden>
+          <div class="camgrp"><div class="label" id="camALabel">Bal kör</div>
+            <label>Nagyítás<input type="range" id="camAz" min="1" max="4" step="0.01"></label>
+            <label>Vízszintes<input type="range" id="camAx" min="-1" max="1" step="0.01"></label>
+            <label>Függőleges<input type="range" id="camAy" min="-1" max="1" step="0.01"></label></div>
+          <div class="camgrp" id="camB"><div class="label">Jobb kör</div>
+            <label>Nagyítás<input type="range" id="camBz" min="1" max="4" step="0.01"></label>
+            <label>Vízszintes<input type="range" id="camBx" min="-1" max="1" step="0.01"></label>
+            <label>Függőleges<input type="range" id="camBy" min="-1" max="1" step="0.01"></label></div>
+          <button class="btn sm" id="btnCamReset">Kivágás alaphelyzetbe</button>
+        </div>
         <p class="hint" id="recMiss"></p>
         <div class="marks" id="recMarks"></div>
       </section>
@@ -373,7 +396,7 @@ function photoImg(pid){
 // ---------- match state ----------
 const blankStats = () => ({});
 const sampleMatch = () => ({
-  home:'United', away:'Ellenfél', score:'2–1', comp:'Minta · cseréld a saját meccsedre', date:'', format:'wide', seg:60, brand:'Devils Voice', formation:'4-2-3-1', rev:20, xi:true, hold:5, coach:{ name:'Pochettino', rating:'', photo:'' },
+  home:'United', away:'Ellenfél', score:'2–1', comp:'Minta · cseréld a saját meccsedre', date:'', format:'wide', seg:60, brand:'Devils Voice', formation:'4-2-3-1', cam:camNorm(), rev:20, xi:true, hold:5, coach:{ name:'Pochettino', rating:'', photo:'' },
   players: [
     ['lammens','GK','start',90,'7',{saves:4,ga:1,xgotp:.6,pass:78,long:5,claims:2}],
     ['mazraoui','RB','start',90,'6.5',{tkl:3,int:1,prgC:2,prgP:4,clr:3,duel:6}],
@@ -817,7 +840,7 @@ function drawCardWide(k, st, frame){
   }
   drawHeader2(k, n);   // over the card: a tall head of hair goes behind the scoreboard instead of being cut off
   drawPanel2(p, st, 1 - ease(pout));
-  if (INNER){ drawRecVideo(2557, 599, 622, 466, 28); drawPoweredBy(2858, 1190); } else drawPoweredBy(G.tag.x, G.tag.y, G.tag.s);
+  if (INNER){ drawCam(2557, 599, 622, 466, 28); drawPoweredBy(2858, 1190); } else drawPoweredBy(G.tag.x, G.tag.y, G.tag.s);
 }
 
 // "Powered by VOICE OF US" tag, top-right of the panel (Figma: 321×68 at 2858,599)
@@ -1181,7 +1204,7 @@ function paintCached(tt){
       L = layout('wide'); INNER = true; try { fn(); } finally { L = outer; INNER = false; ctx.restore(); } };
     inFrame(() => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 3474, 3474); drawBackdrop(tt); });   // live backdrop inside the frame
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(FCACHE.cv, 0, 0);                                     // chrome + still content
-    if (REC.file) inFrame(() => drawRecVideo(2557, 599, 622, 466, 28));                                  // live camera picture
+    if (REC.file) inFrame(() => drawCam(2557, 599, 622, 466, 28));                                  // live camera picture
   } else {
     ctx.setTransform(L.scale,0,0,L.scale,0,0); drawBackdrop(tt);
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(FCACHE.cv, 0, 0);
@@ -1206,12 +1229,12 @@ function renderBody(tt, frame){
   drawBackdrop(tt);
   const n = rated().length;
   const vid = INNER && REC.file;   // camera picture on the intro / summary too (placeholder spots until those screens are designed)
-  if (tt < INTRO || !n){ drawIntro(tt, frame); if (vid) drawRecVideo(2250, 900, 930, 698, 36); return; }
+  if (tt < INTRO || !n){ drawIntro(tt, frame); if (vid) drawCam(2250, 900, 930, 698, 36); return; }
   const k = idxAt(tt);
   if (k < n){ drawCard(k, tt - segStart(k), frame); return; }
-  drawSummary(tt - segStart(n)); if (vid) drawRecVideo(2600, 1830, 560, 420, 28);
+  drawSummary(tt - segStart(n)); if (vid) drawCam(2600, 1830, 560, 420, 28);
 }
-function draw(){ if (M.format==='show' && REC.vid) recSyncPreview(t); render(t, Math.floor(t*30)); updTime(); }
+function draw(){ if (M.format==='show' && REC.vid) recSyncPreview(t); if (M.format==='show' && REC2.vid) rec2SyncPreview(t); render(t, Math.floor(t*30)); updTime(); }
 function updTime(){
   $('time').textContent = `${t.toFixed(1)} / ${total().toFixed(1)}`; $('scrub').value = String(Math.round(t/total()*1000));
   const k = idxAt(t); movePh();
@@ -1302,7 +1325,7 @@ function play(from){
   const step = (now) => { t = Math.min(D, start + (now-t0)/1000); draw(); if (t < D && playing) raf = requestAnimationFrame(step); else stop(); };
   raf = requestAnimationFrame(step);
 }
-function stop(){ playing = false; cancelAnimationFrame(raf); stopSound(); try { REC.vid?.pause(); } catch(e){} $('btnPlay').textContent = '▶ Lejátszás'; }
+function stop(){ playing = false; cancelAnimationFrame(raf); stopSound(); try { REC.vid?.pause(); REC2.vid?.pause(); } catch(e){} $('btnPlay').textContent = '▶ Lejátszás'; }
 $('btnPlay').onclick = () => { if (playing) stop(); else if (!recording) play(t < total()-.05 ? t : 0); };
 // Space: play / pause (not while typing in a field or a video player has the focus)
 document.addEventListener('keydown', (e) => {
@@ -1603,6 +1626,49 @@ function recSyncPreview(tt){
   if (playing){ if (v.paused){ v.currentTime = want; v.play().catch(() => {}); } else if (Math.abs(v.currentTime - want) > .25) v.currentTime = want; }
   else { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - want) > .02 && !recSeekBusy){ recSeekBusy = true; v.currentTime = want; } }
 }
+// ---------- second camera: two people in the show, each in a circle ----------
+const REC2 = { file:null, url:'', vid:null, dm:null, ready:false, dur:0, vAudio:null };
+let EXPORT_FRAME2 = null, rec2SeekBusy = false;
+const rec2Time = (tt) => recTime(tt) + (M.rec?.offset2 || 0);           // output time → second camera's time
+function camNorm(c){
+  const f = (o) => ({ z: clamp(+o?.z || 1, 1, 4), x: clamp(+o?.x || 0, -1, 1), y: clamp(+o?.y || 0, -1, 1) });
+  return { split: !!c?.split, a: f(c?.a), b: f(c?.b) };
+}
+const camTwo = () => !!(REC2.file && REC2.ready) || !!(M.cam?.split && REC.file);
+function camSrc(n){   // n = 1: main recording, 2: second camera
+  const R = n===2 ? REC2 : REC, EF = n===2 ? EXPORT_FRAME2 : EXPORT_FRAME;
+  if (recording && EF){ const vf = typeof VideoFrame!=='undefined' && EF instanceof VideoFrame; return { src: EF, sw: vf ? EF.displayWidth : EF.videoWidth, sh: vf ? EF.displayHeight : EF.videoHeight, rot: vf ? (R.dm?.v?.rot || 0) : 0 }; }
+  if (R.vid && R.vid.readyState >= 2) return { src: R.vid, sw: R.vid.videoWidth, sh: R.vid.videoHeight, rot: 0 };
+  return null;
+}
+function drawFramed(S, cx, cy, w, h, fr){   // cover the w×h hole, then zoom and pan by the circle's framing
+  const swap = Math.abs(S.rot) === 90, iw = swap ? S.sh : S.sw, ih = swap ? S.sw : S.sh, k = Math.max(w/iw, h/ih)*(fr?.z || 1);
+  const ex = Math.max(0, (iw*k - w)/2), ey = Math.max(0, (ih*k - h)/2);
+  ctx.translate(cx - (fr?.x || 0)*ex, cy - (fr?.y || 0)*ey); if (S.rot) ctx.rotate(S.rot*Math.PI/180);
+  ctx.drawImage(S.src, -S.sw*k/2, -S.sh*k/2, S.sw*k, S.sh*k);
+}
+function drawCam(x, y, w, h, r){
+  if (!camTwo()) return drawRecVideo(x, y, w, h, r);
+  if (NOVID) return;
+  const g = w*.05, d = Math.min(h, (w - g)/2), cy = y + h/2, cam = M.cam || camNorm();
+  [[x + w/2 - g/2 - d/2, M.cam?.split && !REC2.file ? 1 : 1, cam.a], [x + w/2 + g/2 + d/2, REC2.file && REC2.ready ? 2 : 1, cam.b]].forEach(([cx, n, fr], i) => {
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, d/2, 0, Math.PI*2); ctx.clip(); ctx.fillStyle = FX.box; ctx.fill();
+    const S = camSrc(n);
+    if (S && S.sw){
+      // one shared camera split in two: each circle starts on its own half of the picture
+      const f = (M.cam?.split && n===1 && !(REC2.file && REC2.ready)) ? { ...fr, x: clamp((fr.x || 0) + (i ? .5 : -.5), -1, 1) } : fr;
+      drawFramed(S, cx, cy, d, d, f);
+    } else capText(ctx, n===2 ? (REC2.file ? 'BETÖLTÉS…' : '2. KAMERA') : (REC.file ? 'BETÖLTÉS…' : 'KAMERAKÉP'), cx, cy, '400 22px "Geist Mono"', FX.grey, 'center');
+    ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, d/2 - 3, 0, Math.PI*2); ctx.lineWidth = 6; ctx.strokeStyle = C.accent; ctx.stroke(); ctx.restore();
+  });
+}
+function rec2SyncPreview(tt){
+  const v = REC2.vid; if (!v || recording || !REC2.ready) return;
+  const want = clamp(rec2Time(tt), 0, Math.max(0, REC2.dur - .05));
+  if (playing){ if (v.paused){ v.currentTime = want; v.play().catch(() => {}); } else if (Math.abs(v.currentTime - want) > .25) v.currentTime = want; }
+  else { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - want) > .02 && !rec2SeekBusy){ rec2SeekBusy = true; v.currentTime = want; } }
+}
 function drawRecVideo(x, y, w, h, r){
   if (NOVID) return;
   ctx.save(); rrc(ctx, x, y, w, h, r); ctx.clip(); ctx.fillStyle = FX.box; ctx.fillRect(x, y, w, h);
@@ -1610,9 +1676,7 @@ function drawRecVideo(x, y, w, h, r){
   if (recording && EXPORT_FRAME){ src = EXPORT_FRAME; const vf = typeof VideoFrame!=='undefined' && src instanceof VideoFrame; sw = vf ? src.displayWidth : src.videoWidth; sh = vf ? src.displayHeight : src.videoHeight; rot = vf ? (REC.dm?.v?.rot || 0) : 0; }
   else if (REC.vid && REC.vid.readyState >= 2){ src = REC.vid; sw = src.videoWidth; sh = src.videoHeight; }
   if (src && sw){
-    const swap = Math.abs(rot) === 90, iw = swap ? sh : sw, ih = swap ? sw : sh, k = Math.max(w/iw, h/ih);
-    ctx.translate(x + w/2, y + h/2); if (rot) ctx.rotate(rot*Math.PI/180);
-    ctx.drawImage(src, -sw*k/2, -sh*k/2, sw*k, sh*k);
+    drawFramed({ src, sw, sh, rot }, x + w/2, y + h/2, w, h, M.cam?.a);
   } else {
     capText(ctx, REC.file ? 'VIDEÓ BETÖLTÉSE…' : 'KAMERAKÉP', x + w/2, y + h/2, '400 22px "Geist Mono"', FX.grey, 'center');
   }
@@ -1667,7 +1731,8 @@ async function loadRecVideo(f){
   }
   recStatus((REC.audio ? 'Videó kész.' : REC.vAudio ? 'Videó kész, a saját hangjával.' : 'Videó kész, de a hangját nem tudtam kiolvasni. Töltsd fel a hangsávot külön.') + note, !REC.audio && !REC.vAudio);
   if (REC.audio && REC.dm) autoSync(true);
-  applyRec(); renderRec(); renderPTrack(); draw();
+  applyRec(); renderRec(); renderCam(); renderPTrack(); draw();
+  if (REC2.file && !RESTORING) autoSync2(true);
 }
 async function loadRecAudio(f){
   stop(); recStatus('Hangsáv beolvasása…');
@@ -1688,6 +1753,59 @@ async function autoSync(quiet){
   M.rec.offset = r.offset; recStatus(`Szinkronban: a hangsáv ${Math.abs(r.offset).toFixed(2)} mp-cel ${r.offset >= 0 ? 'korábban' : 'később'} indult, mint a videó.`);
   applyRec(); renderRec(); draw();
 }
+async function loadRecVideo2(f){
+  stop(); clearRec2(true);
+  REC2.file = f; REC2.url = URL.createObjectURL(f);
+  const v = document.createElement('video'); v.src = REC2.url; v.preload = 'auto'; v.playsInline = true; v.muted = true; REC2.vid = v;
+  v.addEventListener('seeked', () => { rec2SeekBusy = false; if (!playing) draw(); });
+  rec2Status('2. videó betöltése…');
+  const ok = await new Promise(res => { v.onloadeddata = () => res(true); v.onerror = () => res(false); setTimeout(() => res(v.readyState >= 2), 15000); });
+  if (!ok){ rec2Status('Ezt a videót a böngésző nem tudja lejátszani. Exportáld H.264 vagy HEVC kódolású .mov/.mp4 fájlba.', true); clearRec2(true); renderCam(); return; }
+  REC2.dur = v.duration; REC2.ready = true; if (!RESTORING) fput('recVideo2', f);
+  try { REC2.dm = await openDemux(f); } catch(e){ REC2.dm = null; }
+  if (REC2.dm?.v && 'VideoDecoder' in window){ const fr = new FrameReader(REC2.dm); if (!(await fr.init())) REC2.dm.slow = true; fr.close(); } else if (REC2.dm) REC2.dm.slow = true;
+  renderCam(); draw();
+  if (!RESTORING) await autoSync2(true); else rec2Status('2. videó kész.');
+}
+async function autoSync2(quiet){
+  if (!REC2.file) return;
+  if (!REC.file){ rec2Status('2. videó kész. Töltsd be az 1. videót is, és a kettőt a hangjuk alapján összeszinkronizálom.'); return; }
+  rec2Status('Szinkronizálás: a két videó hangját összevetem…');
+  let a = REC.vAudio; if (!a && REC.dm) a = await decodeTrackAudio(REC.dm, 160).catch(() => null);
+  if (!REC2.vAudio && REC2.dm) REC2.vAudio = await decodeTrackAudio(REC2.dm, 160).catch(() => null);
+  if (!REC2.vAudio && REC2.file && REC2.file.size < 1.5e9){ try { REC2.vAudio = await (actx || (actx = new AudioContext())).decodeAudioData(await REC2.file.arrayBuffer()); } catch(e){} }
+  if (!a || !REC2.vAudio){ rec2Status('Az egyik videó hangját nem tudtam kiolvasni, ezért állítsd be kézzel az eltolást.', true); return; }
+  await new Promise(r => setTimeout(r, 30));
+  const r = findOffset(a, REC2.vAudio);
+  if (r.margin < .04 && r.score < .3){ rec2Status('Nem találtam biztos egyezést a két videó hangja között. Állítsd be kézzel az eltolást (tipp: tapsoljatok a felvétel elején).', true); return; }
+  M.rec.offset2 = r.offset; renderCam(); draw(); autosave();
+  rec2Status(`Szinkronban: a 2. videó ${Math.abs(r.offset).toFixed(2)} mp-cel ${r.offset >= 0 ? 'korábban' : 'később'} indult, mint az 1.`);
+}
+function clearRec2(keepStatus){
+  try { REC2.vid?.pause(); } catch(e){}
+  if (REC2.url) URL.revokeObjectURL(REC2.url);
+  Object.assign(REC2, { file:null, url:'', vid:null, dm:null, ready:false, dur:0, vAudio:null });
+  if (!keepStatus) rec2Status('');
+}
+function rec2Status(msg, err){ const el = $('rec2Status'); if (!el) return; el.className = 'status' + (err ? ' err' : ''); el.textContent = msg; }
+function renderCam(){
+  M.cam = camNorm(M.cam); M.rec = M.rec || { marks:{}, offset:0 };
+  $('recVid2Name').textContent = REC2.file ? `${REC2.file.name} · ${fmtT(REC2.dur)}` : 'Nincs 2. videó';
+  $('rec2Row').hidden = !REC2.file; $('btnRec2Del').hidden = !REC2.file;
+  $('recOffset2').value = (M.rec.offset2 || 0).toFixed(2);
+  $('camSplit').checked = M.cam.split; $('camSplitRow').hidden = !!REC2.file;
+  $('camFrame').hidden = !camTwo() && !REC.file;
+  $('camB').hidden = !camTwo();
+  [['a','A'],['b','B']].forEach(([k, K]) => ['z','x','y'].forEach(q => { const el = $('cam' + K + q); if (el) el.value = M.cam[k][q]; }));
+  $('camALabel').textContent = camTwo() ? 'Bal kör' : 'Kamerakép';
+}
+$('recVid2In').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadRecVideo2(f); };
+$('btnRec2Del').onclick = async () => { stop(); clearRec2(); await fput('recVideo2', undefined); renderCam(); draw(); toast('A 2. videót levettem'); };
+$('btnSync2').onclick = () => autoSync2(false);
+$('recOffset2').onchange = () => { const v = +$('recOffset2').value.replace(',', '.'); if (Number.isFinite(v)){ M.rec.offset2 = v; draw(); autosave(); } };
+$('camSplit').onchange = () => { M.cam = camNorm(M.cam); M.cam.split = $('camSplit').checked; renderCam(); draw(); autosave(); };
+[['a','A'],['b','B']].forEach(([k, K]) => ['z','x','y'].forEach(q => { const el = $('cam' + K + q); if (el) el.oninput = () => { M.cam = camNorm(M.cam); M.cam[k][q] = +el.value; draw(); }; if (el) el.onchange = () => autosave(); }));
+$('btnCamReset').onclick = () => { const sp = M.cam?.split; M.cam = camNorm({ split: sp }); renderCam(); draw(); autosave(); };
 $('recVidIn').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadRecVideo(f); };
 $('recAudIn').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadRecAudio(f); };
 $('recOffset').onchange = () => { const v = +$('recOffset').value.replace(',', '.'); if (Number.isFinite(v)){ M.rec.offset = v; applyRec(); draw(); } };
@@ -2039,14 +2157,14 @@ function loadMatch(v, id){
     const stats = {}; ALLSTATS.forEach(([k]) => { const x = q.stats?.[k]; if (x!==undefined && x!==null && x!=='' && Number.isFinite(+x)) stats[k] = +x; });
     return { pid, pos: POS.includes(q.pos) ? q.pos : (dbGet(pid)?.pos || 'CM'), role: q.role==='sub' ? 'sub' : 'start', min: Math.max(0, Math.min(130, +q.min||0)), rating: q.rating!==undefined ? String(q.rating) : '', stats, g: +q.g||0, a: +q.a||0, dur: clamp(+q.dur || +v.seg || 60, 2, DMAX), rev: revNum(q.rev) ?? '', open:false };
   });
-  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', fmId: String(v.fmId||''), formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', rev: revNum(v.rev) ?? 20, xi: v.xi!==false, hold: Number.isFinite(+v.hold) && v.hold!=='' && v.hold!==null ? clamp(+v.hold, 0, 600) : 5, coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0 } : { marks:{}, offset:0 }, players };
+  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', fmId: String(v.fmId||''), formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', rev: revNum(v.rev) ?? 20, xi: v.xi!==false, hold: Number.isFinite(+v.hold) && v.hold!=='' && v.hold!==null ? clamp(+v.hold, 0, 600) : 5, coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0, offset2: +v.rec.offset2||0 } : { marks:{}, offset:0, offset2:0 }, cam: camNorm(v.cam), players };
   curId = id || null; stop(); t = 0; syncMatchFields(); applyFormat(); renderPlist(); renderAdd(); renderDB(); refreshList();
 }
 $('importFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadMatch(JSON.parse(await f.text())); toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('Ez nem Rating Lab meccsfájl'); } };
 $('btnPaste').onclick = () => { try { const v = JSON.parse($('paste').value); if (isFmData(v)){ applyFotMob(v); $('paste').value = ''; return; } loadMatch(v); $('paste').value = ''; toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('A beillesztett szöveg nem érvényes meccsadat'); } };
 const exportBody = () => ({ app:'rating-lab', version:1, ...M, players: M.players.map(p => ({ pid:p.pid, name:fullOf(p), pos:p.pos, role:p.role, min:p.min, rating:p.rating, g:p.g, a:p.a, dur:pdur(p), stats:p.stats })) });
 $('btnExport').onclick = () => saveFile(`${slug(M.home+'-'+M.away)}.rating.json`, new Blob([JSON.stringify(exportBody(), null, 2)], { type:'application/json' }));
-$('btnNew').onclick = () => { stop(); curId = null; M = { home:'United', away:'', score:'', comp:'', date:'', format:M.format, seg:M.seg, brand:M.brand, rev:M.rev, xi:M.xi, hold:M.hold, formation:M.formation, players:[] }; syncMatchFields(); renderPlist(); renderAdd(); t = 0; draw(); refreshList(); toast('Új, üres meccs'); };
+$('btnNew').onclick = () => { stop(); curId = null; M = { home:'United', away:'', score:'', comp:'', date:'', format:M.format, seg:M.seg, brand:M.brand, cam:M.cam, rev:M.rev, xi:M.xi, hold:M.hold, formation:M.formation, players:[] }; syncMatchFields(); renderPlist(); renderAdd(); t = 0; draw(); refreshList(); toast('Új, üres meccs'); };
 function refreshList(){
   const all = lsGet(LS_MATCH, {}), el = $('savedList'); el.innerHTML = '';
   const docs = Object.entries(all).sort((a,b) => (b[1].updatedAt||0)-(a[1].updatedAt||0));
@@ -2151,18 +2269,24 @@ $('btnVid').onclick = async () => {
       if (REC.dm?.v && !REC.dm.slow && 'VideoDecoder' in window){ fr = new FrameReader(REC.dm); if (!(await fr.init())){ fr = null; } }
       if (!fr) slow = true;
     }
+    let fr2 = null, slow2 = false;
+    if (M.format==='show' && REC2.file && REC2.ready){
+      if (REC2.dm?.v && !REC2.dm.slow && 'VideoDecoder' in window){ fr2 = new FrameReader(REC2.dm); if (!(await fr2.init())){ fr2 = null; } }
+      if (!fr2) slow2 = true;
+    }
+    const seekVid2 = (tv) => new Promise(r => { const v = REC2.vid; tv = clamp(tv, 0, Math.max(0, REC2.dur - .05)); if (Math.abs(v.currentTime - tv) < .001) return r(); const done = () => { v.removeEventListener('seeked', done); r(); }; v.addEventListener('seeked', done); v.currentTime = tv; setTimeout(done, 3000); });
     const seekVid = (tv) => new Promise(r => { const v = REC.vid; if (Math.abs(v.currentTime - tv) < .001) return r(); const done = () => { v.removeEventListener('seeked', done); r(); }; v.addEventListener('seeked', done); v.currentTime = tv; setTimeout(done, 3000); });
     const T0 = performance.now();
     const res = await exportMP4({ width:cv.width, height:cv.height, duration:total(), canvas:cv, audio, writable, bitrate: M.format==='show' ? 40_000_000 : 20_000_000, shouldStop: () => STOP_REQ,
-      renderFrame: async (tt) => { if (fr) EXPORT_FRAME = await fr.frameAt(recTime(tt)); else if (slow){ await seekVid(recTime(tt)); EXPORT_FRAME = REC.vid; } render(tt, Math.floor(tt*30)); }, onProgress:(p) => { const el = (performance.now() - T0)/1000, eta = p > .02 ? el*(1 - p)/p : 0; $('btnVid').textContent = `MP4… ${Math.round(p*100)}%` + (eta > 5 ? ` · még ~${eta >= 90 ? Math.round(eta/60) + ' perc' : Math.round(eta) + ' mp'}` : ''); } });
-    fr?.close(); EXPORT_FRAME = null;
+      renderFrame: async (tt) => { if (fr) EXPORT_FRAME = await fr.frameAt(recTime(tt)); else if (slow){ await seekVid(recTime(tt)); EXPORT_FRAME = REC.vid; } if (fr2){ try { EXPORT_FRAME2 = await fr2.frameAt(clamp(rec2Time(tt), 0, REC2.dur)); } catch(e){ EXPORT_FRAME2 = null; } } else if (slow2){ await seekVid2(rec2Time(tt)); EXPORT_FRAME2 = REC2.vid; } render(tt, Math.floor(tt*30)); }, onProgress:(p) => { const el = (performance.now() - T0)/1000, eta = p > .02 ? el*(1 - p)/p : 0; $('btnVid').textContent = `MP4… ${Math.round(p*100)}%` + (eta > 5 ? ` · még ~${eta >= 90 ? Math.round(eta/60) + ' perc' : Math.round(eta) + ' mp'}` : ''); } });
+    fr?.close(); EXPORT_FRAME = null; fr2?.close(); EXPORT_FRAME2 = null;
     if (writable) await writable.close().catch(() => {});
     if (res){
       if (res.blob) saveFile(`${name}-${res.width}x${res.height}.mp4`, res.blob); else toast('A videó elmentve');
       if (audio && !res.hasAudio){ saveFile(`${name}-hang.wav`, wavBlob(audio)); toast('A böngésző nem tud hangot írni az MP4-be, ezért a hangsávot külön WAV-ként mentettem'); }
     } else await recordRealtime(name);
   } catch(e){
-    if (e?.name==='AbortError' || STOP_REQ){ EXPORT_FRAME = null; if (writable) await writable.abort().catch(() => {}); toast('A videó készítését leállítottad'); }
+    if (e?.name==='AbortError' || STOP_REQ){ EXPORT_FRAME = null; EXPORT_FRAME2 = null; if (writable) await writable.abort().catch(() => {}); toast('A videó készítését leállítottad'); }
     else { console.warn(e); toast('A videó készítése nem sikerült'); }
   }
   recording = false; STOP_REQ = false; setBusy(false); t = 0; draw();
@@ -2207,8 +2331,10 @@ async function restoreSession(){
       for (const c of clips){ try { CLIPS.push({ file: c.name, buf: await ac.decodeAudioData(await c.blob.arrayBuffer()), target: c.target, blob: c.blob }); } catch(e){} }
       if (CLIPS.length){ applyClips(); what.push(`${CLIPS.length} hangfelvétel`); } }
     const v = await fget('recVideo'); if (v){ await loadRecVideo(v); what.push('a videó'); }
+    const v2 = await fget('recVideo2'); if (v2){ await loadRecVideo2(v2); what.push('a 2. videó'); }
     const au = await fget('recAudio'); if (au){ await loadRecAudio(au); what.push('a hangsáv'); }
     if (Number.isFinite(offset) && M.rec){ M.rec.offset = offset; applyRec(); renderRec(); }
+    renderCam();
   } finally { RESTORING = false; }
   renderPlist(); renderPTrack(); draw(); autosave();
   if (what.length) toast('Visszatöltöttem a legutóbbi munkádat: ' + what.join(', '));
@@ -2225,10 +2351,10 @@ async function resetAll(){
     try { REC.vid?.pause(); } catch(e){}
     Object.assign(REC, { file:null, url:'', vid:null, prev:null, dur:0, ready:false, dm:null, audio:null, audioName:'', vAudio:null });
     const pv = $('recPrev'); if (pv){ try { pv.pause(); } catch(e){} pv.removeAttribute('src'); pv.load?.(); pv.hidden = true; }
-    await Promise.all(['clips', 'recVideo', 'recAudio'].map(k => fput(k, undefined)));
+    clearRec2(); await Promise.all(['clips', 'recVideo', 'recVideo2', 'recAudio'].map(k => fput(k, undefined)));
     try { localStorage.removeItem(LS_AUTO); } catch(e){}
-    M = sampleMatch(); M.rec = { marks:{}, offset:0 }; curId = null; FCACHE.key = null; _autoLast = '';
-    syncMatchFields(); applyFormat(); renderClips(); recStatus(''); renderRec();
+    M = sampleMatch(); M.rec = { marks:{}, offset:0, offset2:0 }; M.cam = camNorm(); curId = null; FCACHE.key = null; _autoLast = '';
+    syncMatchFields(); applyFormat(); renderClips(); recStatus(''); renderRec(); renderCam();
     renderPlist(); renderAdd(); renderDB(); refreshList(); t = 0; draw();
   } finally { RESTORING = false; }
   toast('Minden visszaállt a kezdő állapotra. A mentett meccseid és a keret megmaradt.');
@@ -2242,7 +2368,7 @@ $('btnReset').onclick = () => {
 // ---------- boot ----------
 syncMatchFields(); applyFormat(); renderPlist(); renderAdd(); renderDB(); refreshList();
 const _cl = clubFor(M.home) || clubFor(M.away); if (_cl) imgFrom(_cl.src);
-M.rec = M.rec || { marks:{}, offset:0 }; renderRec();
+M.rec = M.rec || { marks:{}, offset:0 }; renderRec(); renderCam();
 photoImg('pochettino');
 restoreSession().then(fmFromHash, fmFromHash);
 window.__RL = { render: (tt) => render(tt, Math.floor(tt*30)), setRec: (b) => { recording = b; FCACHE.key = null; }, REC, recOn, get M(){ return M; }, seek(tt){ t = tt; draw(); }, segStart, gl:() => !!GL, applyFotMob };
