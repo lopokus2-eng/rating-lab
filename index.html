@@ -133,6 +133,7 @@ input[type=range]{flex:1 1 180px;accent-color:var(--accent);min-width:120px}
 .ps{position:relative;min-width:0;border-right:2px solid #000;background:var(--panel);display:flex;flex-direction:column;justify-content:center;padding:0 8px;cursor:pointer;overflow:visible}
 .ps b{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps span{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.ps .rv{position:absolute;top:4px;bottom:4px;width:2px;margin-left:-1px;background:var(--accent);border-radius:1px;pointer-events:none}
 .ps.fixed{background:#0C0E02;cursor:default}
 .ps.fixed b{color:var(--muted)}
 .ps.cur{background:var(--sub)}
@@ -286,6 +287,9 @@ details.old[open]>summary{margin-bottom:10px}
         <div class="list" id="savedList"></div>
         <div class="field"><label class="label" for="segLen">Alap hossz játékosonként</label>
           <div class="addrow"><select id="segLen"><option value="10">10 mp</option><option value="30">30 mp</option><option value="45">45 mp</option><option value="60" selected>1 perc</option><option value="90">1:30</option><option value="120">2 perc</option><option value="180">3 perc</option></select><button class="btn sm" id="btnSegAll">Mindenkire</button></div></div>
+        <div class="field"><label class="label" for="revIn">Pontszám a váltás előtt (mp)</label>
+          <div class="addrow"><input id="revIn" class="min" inputmode="decimal" placeholder="20" style="flex:1"><button class="btn sm" id="btnRevAll">Mindenkire</button></div>
+          <p class="hint">Ennyi másodperccel a következő játékos előtt jelenik meg a pontszám. Egy játékosnál külön is megadhatod (a játékos lenyitott adatainál); a „Mindenkire” törli az egyedi értékeket.</p></div>
         <div class="field"><label class="label" for="brand">Lábléc</label><input id="brand"></div>
       </section>
     </aside>
@@ -369,7 +373,7 @@ function photoImg(pid){
 // ---------- match state ----------
 const blankStats = () => ({});
 const sampleMatch = () => ({
-  home:'United', away:'Ellenfél', score:'2–1', comp:'Minta · cseréld a saját meccsedre', date:'', format:'wide', seg:60, brand:'Devils Voice', formation:'4-2-3-1', xi:true, hold:5, coach:{ name:'Pochettino', rating:'', photo:'' },
+  home:'United', away:'Ellenfél', score:'2–1', comp:'Minta · cseréld a saját meccsedre', date:'', format:'wide', seg:60, brand:'Devils Voice', formation:'4-2-3-1', rev:20, xi:true, hold:5, coach:{ name:'Pochettino', rating:'', photo:'' },
   players: [
     ['lammens','GK','start',90,'7',{saves:4,ga:1,xgotp:.6,pass:78,long:5,claims:2}],
     ['mazraoui','RB','start',90,'6.5',{tkl:3,int:1,prgC:2,prgP:4,clr:3,duel:6}],
@@ -411,7 +415,7 @@ function events(){
   const ev = [{ t:.35, type:'bass' }];
   const wide = true;
   rated().forEach((p,k) => { const s = segStart(k), S = pdur(p);
-    if (wide){ ev.push({ t:s, type:'whin' }); ev.push({ t:s+.02, type:'bass' }); ev.push({ t:s+revealAt(S), type:'lock' }); ev.push({ t:s+S-W2.tOut, type:'whout' }); }
+    if (wide){ ev.push({ t:s, type:'whin' }); ev.push({ t:s+.02, type:'bass' }); ev.push({ t:s+revealAt(S, p), type:'lock' }); ev.push({ t:s+S-W2.tOut, type:'whout' }); }
     else { ev.push({ t:s+.4, type:'whin' }); ev.push({ t:s+.72, type:'bass' }); } });
   const o0 = segStart(rated().length), l0 = o0 + luStart();
   if (luStart() > 0) xiList().forEach((p, i) => ev.push({ t: o0 + xiT0(i), type:'whin' }));
@@ -711,9 +715,12 @@ function buildFront(p, noPos){
 const ratingText = (p, prog) => { const n = rnum(p.rating); if (n===null) return null; const fin = fmtRating(p.rating); if (prog>=1) return fin; const dec = fin.includes('.') ? 1 : 0; return (n*prog).toFixed(dec); };
 // the score is kept back: it shuffles, rests on a "?" now and then, and lands REV.before seconds before the next player
 const REV = { before:20, lead:.3, spin:2.5, q:5, run:1.8, pop:.4 };
-const revealAt = (S) => S >= REV.before + 8 ? S - REV.before : Math.max(1.2, S*.45);
+// how many seconds before the switch the score lands: the player's own value, else the match-wide one (default 20)
+const revNum = (v) => v!=='' && v!==null && v!==undefined && Number.isFinite(+v) ? clamp(+v, 0, DMAX) : null;
+const revOf = (p) => revNum(p?.rev) ?? revNum(M.rev) ?? REV.before;
+const revealAt = (S, p) => { const R = S - revOf(p); return R >= 1.5 ? R : Math.max(1.2, Math.min(S - .3, S*.45)); };
 function ratingShown(p, st, S){
-  const R = revealAt(S);
+  const R = revealAt(S, p);
   if (st >= R) return { txt: ratingText(p, 1), lock: st - R };
   const cyc = REV.spin + REV.q, ph = (st - REV.lead) % cyc;
   if (st >= REV.lead && st < R - REV.run && ph >= REV.spin) return { txt:'?', q:true };
@@ -1309,7 +1316,7 @@ $('sound').onchange = () => { savePrefs(); if (playing){ const tt = t; stop(); p
 function seekPlayer(k){ const j = rated().indexOf(M.players[k]); if (j<0) return; stop(); t = segStart(j) + Math.min(2.4, pdur(rated()[j])-.5); draw(); }
 
 // ---------- editor ----------
-function syncMatchFields(){ if ($('formation')) $('formation').value = M.formation || '4-2-3-1'; if ($('xiOn')){ $('xiOn').checked = M.xi!==false; $('holdIn').value = String(holdOf()); } if ($('coachName')){ $('coachName').value = M.coach?.name ?? ''; $('coachRating').value = M.coach?.rating ?? ''; } ['home','away','score','comp','date'].forEach(k => $(k).value = M[k]||''); $('segLen').value = String(M.seg); $('brand').value = M.brand||''; $('format').value = M.format; }
+function syncMatchFields(){ if ($('formation')) $('formation').value = M.formation || '4-2-3-1'; if ($('revIn')) $('revIn').value = String(revOf(null)); if ($('xiOn')){ $('xiOn').checked = M.xi!==false; $('holdIn').value = String(holdOf()); } if ($('coachName')){ $('coachName').value = M.coach?.name ?? ''; $('coachRating').value = M.coach?.rating ?? ''; } ['home','away','score','comp','date'].forEach(k => $(k).value = M[k]||''); $('segLen').value = String(M.seg); $('brand').value = M.brand||''; $('format').value = M.format; }
 $('oppBadgeIn').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const isSvg = /\.svg$/i.test(f.name) || f.type==='image/svg+xml', isPng = /\.png$/i.test(f.name) || f.type==='image/png';
@@ -1360,6 +1367,15 @@ function renderCrestGrid(){
 $('btnCrestLib').onclick = () => { const g = $('crestGrid'); g.hidden = !g.hidden; $('btnCrestLib').setAttribute('aria-expanded', String(!g.hidden)); renderCrestGrid(); };
 ['home','away','score','comp','date','brand'].forEach(k => $(k).oninput = () => { M[k] = $(k).value; if (k==='brand') drawBack(); draw(); });
 $('segLen').onchange = () => { M.seg = +$('segLen').value; };
+function setRevAll(clear){
+  const d = parseDur($('revIn').value); M.rev = Number.isFinite(d) && d >= 0 ? Math.round(Math.min(DMAX, d)*10)/10 : 20; $('revIn').value = String(M.rev);
+  if (clear) M.players.forEach(p => p.rev = '');
+  renderPlist(); renderPTrack(); draw(); autosave();
+  const own = M.players.filter(p => revNum(p.rev)!==null).length;
+  toast((clear ? 'Pontszám mindenkinél: a váltás előtt ' : 'Pontszám (közös): a váltás előtt ') + fmtDur(M.rev) + (!clear && own ? ` · ${own} játékosnál egyedi` : ''));
+}
+$('revIn').onchange = () => setRevAll(false);
+$('btnRevAll').onclick = () => setRevAll(true);
 $('btnSegAll').onclick = () => { M.seg = +$('segLen').value; M.players.forEach(p => p.dur = M.seg); renderPlist(); draw(); toast(`Mindenki ${M.seg} mp`); };
 $('format').onchange = () => { M.format = $('format').value; applyFormat(); };
 function posSelect(val, onch){ const s = document.createElement('select'); POS.forEach(x => { const o = document.createElement('option'); o.value = o.textContent = x; s.append(o); }); s.value = val; s.onchange = () => onch(s.value); return s; }
@@ -1412,11 +1428,11 @@ function renderPlist(){
     top.append(thumb(p.pid), nm, ps, mi, ri, mv, mb); box.append(top);
     if (p.open){
       const more = document.createElement('div'); more.className = 'pr-more';
-      const defs = [['dur','Hossz (mp)',1],['g','Gól',0],['a','Gólpassz',0], ...STATS[group(p.pos)]];
+      const defs = [['dur','Hossz (mp)',1],['rev','Rating a végéig (mp)',1],['g','Gól',0],['a','Gólpassz',0], ...STATS[group(p.pos)]];
       defs.forEach(([key,label]) => {
         const lab = document.createElement('label'); lab.textContent = label;
-        const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.value = key==='dur' ? pdur(p) : (key==='g'||key==='a') ? (p[key]||0) : (p.stats?.[key] ?? ''); if (key==='dur'){ inp.className = 'durin'; inp.dataset.k = k; }
-        inp.oninput = () => { const v = inp.value.replace(',', '.'); if (key==='dur'){ const d = +v; if (Number.isFinite(d) && d>=2){ p.dur = Math.min(DMAX, d); renderPTrack(); } } else if (key==='g'||key==='a') p[key] = +v||0; else { p.stats = p.stats||{}; if (v==='') delete p.stats[key]; else p.stats[key] = +v; } draw(); };
+        const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.value = key==='dur' ? pdur(p) : key==='rev' ? (revNum(p.rev) ?? '') : (key==='g'||key==='a') ? (p[key]||0) : (p.stats?.[key] ?? ''); if (key==='dur'){ inp.className = 'durin'; inp.dataset.k = k; } if (key==='rev'){ inp.placeholder = `${revOf(null)} (közös)`; inp.title = 'Üresen hagyva a közös beállítás érvényes'; }
+        inp.oninput = () => { const v = inp.value.replace(',', '.'); if (key==='dur'){ const d = +v; if (Number.isFinite(d) && d>=2){ p.dur = Math.min(DMAX, d); renderPTrack(); } } else if (key==='rev'){ p.rev = revNum(v) ?? ''; renderPTrack(); } else if (key==='g'||key==='a') p[key] = +v||0; else { p.stats = p.stats||{}; if (v==='') delete p.stats[key]; else p.stats[key] = +v; } draw(); };
         lab.append(inp); more.append(lab);
       });
       const act = document.createElement('div'); act.className = 'pr-act';
@@ -1740,11 +1756,12 @@ function renderPTrack(){
     const el = seg((CLIPS.some(c => c.target===p.pid) ? '🎙 ' : '') + nameOf(p), fmtDur(pdur(p)), pdur(p), false); el.dataset.k = k;
     el.onclick = (e) => { if (e.target.classList.contains('rh') || e.target.tagName==='INPUT') return; seekPlayer(M.players.indexOf(p)); if (!recOn()) editDur(el, p, k); };
     if (!recOn()) longDrag(el, 'x', () => [...tr.querySelectorAll('.ps[data-k]')], k, (to) => movePlayer(M.players.indexOf(p), to));
+    const rv = document.createElement('i'); rv.className = 'rv'; const rvPos = () => { rv.style.left = (revealAt(pdur(p), p)/pdur(p)*100) + '%'; rv.title = `Pontszám: a váltás előtt ${fmtDur(pdur(p) - revealAt(pdur(p), p))}`; }; rvPos(); el.append(rv);
     const h = document.createElement('div'); h.className = 'rh'; if (recOn()) h.hidden = true; h.title = 'Húzd a hossz állításához'; el.append(h);
     h.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation(); stop();
       const W = tr.getBoundingClientRect().width, tot0 = total(), x0 = e.clientX, d0 = pdur(p); h.setPointerCapture(e.pointerId);
-      const mv = (ev) => { p.dur = Math.round(clamp(d0 + (ev.clientX-x0)/W*tot0, 2, DMAX)*10)/10; el.style.flex = `${p.dur} 0 0`; el.querySelector('span').textContent = p.dur.toFixed(1)+' mp';
+      const mv = (ev) => { p.dur = Math.round(clamp(d0 + (ev.clientX-x0)/W*tot0, 2, DMAX)*10)/10; el.style.flex = `${p.dur} 0 0`; el.querySelector('span').textContent = p.dur.toFixed(1)+' mp'; rvPos();
         t = segStart(k) + pdur(p) - .6; draw(); document.querySelectorAll(`.durin[data-k="${k}"]`).forEach(i => i.value = p.dur); };
       const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); renderPTrack(); };
       h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
@@ -1929,7 +1946,7 @@ $('btnFb').onclick = () => {
     const fpos = FB_POS[o.fpos]; const pid = ensurePlayer(o.name, null, fpos);
     const dbPos = dbGet(pid)?.pos, old = prev.get(pid);
     const pos = (!fpos || (FB_GENERIC.includes(o.fpos) && dbPos)) ? (dbPos || 'CM') : fpos;
-    return { pid, pos, role: starters.has(o) ? 'start' : 'sub', min: o.min||0, rating: old?.rating || '', stats: o.stats, g: o.g||0, a: o.a||0, dur: old?.dur || M.seg, open:false };
+    return { pid, pos, role: starters.has(o) ? 'start' : 'sub', min: o.min||0, rating: old?.rating || '', stats: o.stats, g: o.g||0, a: o.a||0, dur: old?.dur || M.seg, rev: old?.rev ?? '', open:false };
   });
   players.sort((a,b) => (a.role===b.role ? 0 : a.role==='start' ? -1 : 1) || (POS_ORDER[a.pos]??20)-(POS_ORDER[b.pos]??20));
   M.players = players; stop(); t = 0;
@@ -1967,7 +1984,7 @@ function applyFotMob(d){
   let list = d.players.map((q, i) => {
     const r = fmStats(q.st), guess = q.gk ? 'GK' : (GPOS[q.u] || 'CM');
     const pid = ensurePlayer(q.name, null, guess), old = prev.get(pid);
-    return { pid, pos: dbGet(pid)?.pos || guess, role: q.start ? 'start' : 'sub', min: Math.max(0, Math.min(130, r.min ?? (q.start ? 90 : 0))), rating: old?.rating || '', stats: r.stats, g: r.g||0, a: r.a||0, dur: old?.dur || M.seg, open:false, _i: i };
+    return { pid, pos: dbGet(pid)?.pos || guess, role: q.start ? 'start' : 'sub', min: Math.max(0, Math.min(130, r.min ?? (q.start ? 90 : 0))), rating: old?.rating || '', stats: r.stats, g: r.g||0, a: r.a||0, dur: old?.dur || M.seg, rev: old?.rev ?? '', open:false, _i: i };
   });
   if (!list.some(p => p.role==='start')){ const top = new Set([...list].sort((a,b) => b.min-a.min || a._i-b._i).slice(0, 11)); list.forEach(p => p.role = top.has(p) ? 'start' : 'sub'); }
   list = list.filter(p => p.role==='start' || p.min > 0);
@@ -2019,16 +2036,16 @@ function loadMatch(v, id){
   const players = v.players.slice(0,30).map(q => {
     const pid = ensurePlayer(q.name, q.pid, q.pos, q.short);
     const stats = {}; ALLSTATS.forEach(([k]) => { const x = q.stats?.[k]; if (x!==undefined && x!==null && x!=='' && Number.isFinite(+x)) stats[k] = +x; });
-    return { pid, pos: POS.includes(q.pos) ? q.pos : (dbGet(pid)?.pos || 'CM'), role: q.role==='sub' ? 'sub' : 'start', min: Math.max(0, Math.min(130, +q.min||0)), rating: q.rating!==undefined ? String(q.rating) : '', stats, g: +q.g||0, a: +q.a||0, dur: clamp(+q.dur || +v.seg || 60, 2, DMAX), open:false };
+    return { pid, pos: POS.includes(q.pos) ? q.pos : (dbGet(pid)?.pos || 'CM'), role: q.role==='sub' ? 'sub' : 'start', min: Math.max(0, Math.min(130, +q.min||0)), rating: q.rating!==undefined ? String(q.rating) : '', stats, g: +q.g||0, a: +q.a||0, dur: clamp(+q.dur || +v.seg || 60, 2, DMAX), rev: revNum(q.rev) ?? '', open:false };
   });
-  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', fmId: String(v.fmId||''), formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', xi: v.xi!==false, hold: Number.isFinite(+v.hold) && v.hold!=='' && v.hold!==null ? clamp(+v.hold, 0, 600) : 5, coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0 } : { marks:{}, offset:0 }, players };
+  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', fmId: String(v.fmId||''), formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', rev: revNum(v.rev) ?? 20, xi: v.xi!==false, hold: Number.isFinite(+v.hold) && v.hold!=='' && v.hold!==null ? clamp(+v.hold, 0, 600) : 5, coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0 } : { marks:{}, offset:0 }, players };
   curId = id || null; stop(); t = 0; syncMatchFields(); applyFormat(); renderPlist(); renderAdd(); renderDB(); refreshList();
 }
 $('importFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadMatch(JSON.parse(await f.text())); toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('Ez nem Rating Lab meccsfájl'); } };
 $('btnPaste').onclick = () => { try { const v = JSON.parse($('paste').value); if (isFmData(v)){ applyFotMob(v); $('paste').value = ''; return; } loadMatch(v); $('paste').value = ''; toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('A beillesztett szöveg nem érvényes meccsadat'); } };
 const exportBody = () => ({ app:'rating-lab', version:1, ...M, players: M.players.map(p => ({ pid:p.pid, name:fullOf(p), pos:p.pos, role:p.role, min:p.min, rating:p.rating, g:p.g, a:p.a, dur:pdur(p), stats:p.stats })) });
 $('btnExport').onclick = () => saveFile(`${slug(M.home+'-'+M.away)}.rating.json`, new Blob([JSON.stringify(exportBody(), null, 2)], { type:'application/json' }));
-$('btnNew').onclick = () => { stop(); curId = null; M = { home:'United', away:'', score:'', comp:'', date:'', format:M.format, seg:M.seg, brand:M.brand, xi:M.xi, hold:M.hold, formation:M.formation, players:[] }; syncMatchFields(); renderPlist(); renderAdd(); t = 0; draw(); refreshList(); toast('Új, üres meccs'); };
+$('btnNew').onclick = () => { stop(); curId = null; M = { home:'United', away:'', score:'', comp:'', date:'', format:M.format, seg:M.seg, brand:M.brand, rev:M.rev, xi:M.xi, hold:M.hold, formation:M.formation, players:[] }; syncMatchFields(); renderPlist(); renderAdd(); t = 0; draw(); refreshList(); toast('Új, üres meccs'); };
 function refreshList(){
   const all = lsGet(LS_MATCH, {}), el = $('savedList'); el.innerHTML = '';
   const docs = Object.entries(all).sort((a,b) => (b[1].updatedAt||0)-(a[1].updatedAt||0));
