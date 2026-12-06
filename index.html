@@ -208,6 +208,7 @@ details.old[open]>summary{margin-bottom:10px}
         <div class="addrow"><div class="field" style="flex:1"><label class="label" for="coachName">Edző</label><input id="coachName" placeholder="pl. Pochettino"></div>
           <div class="field" style="width:70px"><label class="label" for="coachRating">Pont</label><input id="coachRating" class="min" inputmode="decimal" placeholder="–"></div>
           <label class="btn sm" for="coachPhotoIn" style="align-self:flex-end">Fotó</label><input type="file" id="coachPhotoIn" accept="image/png,image/webp,.png,.webp" hidden></div>
+        <label class="chk"><input type="checkbox" id="coachCard" checked> Az edző is kap értékelő kártyát a játékosok után</label>
         <div class="sec"><span class="label">Hangfelvételek · játékosonként egy fájl</span>
           <label class="btn sm" for="clipIn">Hangfájlok betöltése</label><input type="file" id="clipIn" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" multiple hidden></div>
         <p class="hint">A fájl neve legyen a játékos neve, pl. <b>03-mainoo.mp3</b>, <b>bruno.wav</b>. Az <b>intro</b> és <b>outro</b> nevű fájl az intróhoz és az összesítéshez kerül. Egyszerre többet is kijelölhetsz. Mindegyik szakasz pont olyan hosszú lesz, mint a felvétele, és a videóba is bekerül a hang.</p>
@@ -429,7 +430,14 @@ const outroDef = () => (xiOn() ? xiLen() - XI.ov : 0) + luBuild() + holdOf();
 let INTRO = 0, OUTRO_REC = null, OUTRO_CLIP = 0;   // summary length: fixed by the recording, at least the outro voice clip, else derived
 const outroLen = () => OUTRO_REC ?? Math.max(outroDef(), OUTRO_CLIP); const DMAX = 900;   // INTRO 0: no intro screen, the video starts with the first player
 const REC = { file:null, url:'', vid:null, prev:null, dur:0, ready:false, dm:null, audio:null, audioName:'', vAudio:null };
-const rated = () => recOn() ? recSeq() : M.players;
+// the coach gets his own rating card after the players (M.coach itself is the segment, so length/score edits land on it)
+function coachSeg(){
+  const c = M.coach; const nm = String(c?.name||'').trim(); if (!nm || c.card===false) return null;
+  c.pid = norm(nm).includes('pochettino') ? 'pochettino' : 'coach-' + norm(nm); c.name = nm; c.pos = 'EDZŐ'; c.role = 'coach';
+  c.stats = {}; c.g = 0; c.a = 0; c.photoSrc = c.photo || ''; return c;
+}
+const segAll = () => { const c = coachSeg(); return c ? [...M.players, c] : M.players; };
+const rated = () => recOn() ? recSeq() : segAll();
 const pdur = (p) => clamp(+p.dur || M.seg || 60, 2, DMAX);
 const segStart = (k) => INTRO + rated().slice(0,k).reduce((s,p) => s + pdur(p), 0);
 const total = () => segStart(rated().length) + outroLen();
@@ -704,7 +712,7 @@ function buildBg(p){
   c.restore(); return true;
 }
 function buildPhoto(p, slide){
-  const im = photoImg(p.pid), key = [p.pid, !!im, slide.toFixed(1)].join('|'); if (layKey.photo===key) return false; layKey.photo = key;
+  const im = p.photoSrc ? imgFrom(p.photoSrc) : photoImg(p.pid), key = [p.pid, !!im, slide.toFixed(1), (p.photoSrc||'').length].join('|'); if (layKey.photo===key) return false; layKey.photo = key;
   const c = layerCanvas(LAY.photo, W2.TOP), w = W2.CW, h = W2.CH;
   c.save(); headClip(c, w, h, 88, W2.bgY, W2.PAD, W2.TOP);
   if (im){ const pw = 1318.6, ph = pw*im.naturalHeight/im.naturalWidth; c.drawImage(im, slide, -57.5 + pw*815/598 - ph, pw, ph); }
@@ -713,6 +721,7 @@ function buildPhoto(p, slide){
   c.restore(); return true;
 }
 function perfItems(p){
+  if (p.role==='coach') return [{ t:'VEZETŐEDZŐ', f:'700 50px "Geist Mono"' }];
   const it = [{ t:`${p.min||0}’`, f:'500 50px "Geist Mono"' }];
   if (p.g) it.push({ t:`${p.g} GÓL`, f:'700 50px "Geist Mono"' });
   if (p.a) it.push({ t:`${p.a} GÓLPASSZ`, f:'700 50px "Geist Mono"' });
@@ -863,7 +872,7 @@ function drawPanel2(p, st, ex){
   layer(.3, () => capText(ctx, fullOf(p), X, Y + 736.4 + 26.5, `500 ${fitPx(ctx, fullOf(p), 74, PW, 'Geist')}px Geist`, C.white, 'left'));
   layer(.4, () => {
     const cy = Y + 867.4 + 18, f = '400 50px "Geist Mono"'; let x = X;
-    [p.pos, `${p.min||0}’`, p.role==='sub' ? 'csere' : 'kezdő'].forEach((s,i) => {
+    (p.role==='coach' ? ['vezetőedző'] : [p.pos, `${p.min||0}’`, p.role==='sub' ? 'csere' : 'kezdő']).forEach((s,i) => {
       if (i){ x += 82; ctx.fillStyle = FX.grey; ctx.beginPath(); ctx.arc(x+7, cy, 7, 0, Math.PI*2); ctx.fill(); x += 14 + 82; }
       x += capText(ctx, s, x, cy, f, FX.grey, 'left');
     });
@@ -873,6 +882,7 @@ function drawPanel2(p, st, ex){
   const lp = ap(.45, .6)*ex; if (lp>0){ ctx.save(); ctx.globalAlpha = ex; ctx.fillStyle = C.white; ctx.fillRect(X, Y + 981.4 - 1, PW*lp, 2/T.s); ctx.restore(); }
   ctx.restore();
   // stats block
+  if (p.role==='coach') return;
   ctx.save(); ctx.translate(SB.x, SB.y); ctx.scale(SB.s, SB.s); X = 0; PW = SB.w/SB.s;
   const list = statList(p), rows = Math.ceil(list.length/3), boxH = 48 + rows*125 + (rows-1)*76 + 56, by = 0;
   layer(.5, () => { ctx.fillStyle = FX.box; rrc(ctx, X, by, PW, boxH, 88); ctx.fill(); });
@@ -1340,7 +1350,7 @@ $('sound').onchange = () => { savePrefs(); if (playing){ const tt = t; stop(); p
 function seekPlayer(k){ const j = rated().indexOf(M.players[k]); if (j<0) return; stop(); t = segStart(j) + Math.min(2.4, pdur(rated()[j])-.5); draw(); }
 
 // ---------- editor ----------
-function syncMatchFields(){ if ($('formation')) $('formation').value = M.formation || '4-2-3-1'; if ($('revIn')) $('revIn').value = String(revOf(null)); if ($('xiOn')){ $('xiOn').checked = M.xi!==false; $('holdIn').value = String(holdOf()); } if ($('coachName')){ $('coachName').value = M.coach?.name ?? ''; $('coachRating').value = M.coach?.rating ?? ''; } ['home','away','score','comp','date'].forEach(k => $(k).value = M[k]||''); $('segLen').value = String(M.seg); $('brand').value = M.brand||''; $('format').value = M.format; }
+function syncMatchFields(){ if ($('formation')) $('formation').value = M.formation || '4-2-3-1'; if ($('coachCard')) $('coachCard').checked = M.coach?.card!==false; if ($('revIn')) $('revIn').value = String(revOf(null)); if ($('xiOn')){ $('xiOn').checked = M.xi!==false; $('holdIn').value = String(holdOf()); } if ($('coachName')){ $('coachName').value = M.coach?.name ?? ''; $('coachRating').value = M.coach?.rating ?? ''; } ['home','away','score','comp','date'].forEach(k => $(k).value = M[k]||''); $('segLen').value = String(M.seg); $('brand').value = M.brand||''; $('format').value = M.format; }
 $('oppBadgeIn').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const isSvg = /\.svg$/i.test(f.name) || f.type==='image/svg+xml', isPng = /\.png$/i.test(f.name) || f.type==='image/png';
@@ -1367,10 +1377,11 @@ $('oppBadgeIn').onchange = async (e) => {
 Object.keys(FORMATIONS).forEach(f => { const o = document.createElement('option'); o.value = o.textContent = f; $('formation').append(o); });
 function coachObj(){ const c = M.coach || {}; const nm = String(c.name||'').trim(); if (!nm) return null; const pid = norm(nm).includes('pochettino') ? 'pochettino' : 'coach-' + norm(nm); return { pid, name:nm, rating:c.rating||'', role:'coach', photoSrc: c.photo || '' }; }
 const lineupEnd = () => { stop(); t = total() - .5; draw(); };
-$('coachName').oninput = () => { M.coach = { ...(M.coach||{}), name: $('coachName').value }; lineupEnd(); };
-$('coachRating').oninput = () => { M.coach = { ...(M.coach||{}), rating: $('coachRating').value.replace(',', '.') }; lineupEnd(); };
+$('coachName').oninput = () => { M.coach = M.coach || {}; M.coach.name = $('coachName').value; renderPTrack(); lineupEnd(); };
+$('coachRating').oninput = () => { M.coach = M.coach || {}; M.coach.rating = $('coachRating').value.replace(',', '.'); const c = coachSeg(); if (c){ stop(); const k = rated().indexOf(c); if (k >= 0){ t = segStart(k) + pdur(c) - .5; draw(); return; } } lineupEnd(); };
+$('coachCard').onchange = () => { M.coach = M.coach || {}; M.coach.card = $('coachCard').checked; stop(); if (recOn()) applyRec(); renderPTrack(); renderRec(); const c = coachSeg(); t = c ? segStart(rated().indexOf(c)) + .8 : total() - .5; draw(); autosave(); };
 $('coachPhotoIn').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const bm = await createImageBitmap(f), c = document.createElement('canvas'), k = Math.min(1, 690/bm.width); c.width = Math.round(bm.width*k); c.height = Math.round(bm.height*k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); M.coach = { ...(M.coach||{}), photo: c.toDataURL('image/webp', .88) }; lineupEnd(); toast('Edzőfotó beállítva'); } catch(err){ toast('Ezt a képet nem tudtam megnyitni'); } };
+  try { const bm = await createImageBitmap(f), c = document.createElement('canvas'), k = Math.min(1, 690/bm.width); c.width = Math.round(bm.width*k); c.height = Math.round(bm.height*k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); M.coach = M.coach || {}; M.coach.photo = c.toDataURL('image/webp', .88); layKey.photo = ''; lineupEnd(); toast('Edzőfotó beállítva'); } catch(err){ toast('Ezt a képet nem tudtam megnyitni'); } };
 $('formation').onchange = () => { M.formation = $('formation').value; outroChanged(); stop(); t = total() - .5; draw(); };
 function outroChanged(){ if (recOn()) applyRec(); else if (CLIPS.length) clipTiming(); renderPTrack(); }
 $('xiOn').onchange = () => { M.xi = $('xiOn').checked; outroChanged(); stop(); t = segStart(rated().length) + (M.xi ? .6 : 1); draw(); };
@@ -1478,7 +1489,7 @@ function renderPlist(){
 const recTime = (tt) => (recMark('start') ?? 0) + tt;                 // output time → recording (video) time
 function recMark(key){ const v = M.rec?.marks?.[key]; return Number.isFinite(v) ? v : null; }
 const recOn = () => !!(REC.file || REC.audio) && M.players.some(p => recMark(p.pid)!==null);
-function recSeq(){ return M.players.filter(p => recMark(p.pid)!==null).sort((a,b) => recMark(a.pid) - recMark(b.pid)); }
+function recSeq(){ return segAll().filter(p => recMark(p.pid)!==null).sort((a,b) => recMark(a.pid) - recMark(b.pid)); }
 function recLength(){ return Math.max(REC.dur || 0, REC.audio ? REC.audio.duration - (M.rec?.offset||0) : 0); }
 function applyRec(){
   M.rec = M.rec || { marks:{}, offset:0 };
@@ -1692,7 +1703,7 @@ function renderRec(){
   $('recAudName').textContent = REC.audio ? `${REC.audioName} · ${fmtT(REC.audio.duration)}` : (REC.vAudio ? 'A videó saját hangja szól' : 'Nincs külön hangsáv');
   $('recOffset').value = (M.rec.offset||0).toFixed(2);
   $('recSyncRow').hidden = !REC.audio;
-  const rows = [['start', 'Adás eleje (intró)'], ...M.players.map(p => [p.pid, fullOf(p)]), ['outro', 'Összesítés kezdete'], ['end', 'Adás vége']];
+  const rows = [['start', 'Adás eleje (intró)'], ...segAll().map(p => [p.pid, p.role==='coach' ? `${fullOf(p)} (edző)` : fullOf(p)]), ['outro', 'Összesítés kezdete'], ['end', 'Adás vége']];
   rows.forEach(([key, label]) => {
     const r = document.createElement('div'); r.className = 'mk' + (recMark(key)===null && key!=='start' && key!=='end' ? ' empty' : '');
     const l = document.createElement('span'); l.className = 'mk-l'; l.textContent = label;
@@ -1820,10 +1831,10 @@ function clipTarget(fname){
   if (!k) return '';
   if (/^(intro|bevezeto|nyito)\b/.test(k)) return 'intro';
   if (/\b(outro|zaro|osszesites|vege)\b/.test(k)) return 'outro';
-  const inMatch = (pid) => pid && M.players.some(p => p.pid===pid) ? pid : null;
+  const inMatch = (pid) => pid && segAll().some(p => p.pid===pid) ? pid : null;
   let pid = inMatch(matchPid(k)); if (pid) return pid;
   for (const tok of k.split(' ').filter(w => w.length >= 3)){
-    const p = M.players.find(p => norm(fullOf(p)).split(' ').includes(tok) || norm(nameOf(p)).split(' ').includes(tok) || p.pid===tok);
+    const p = segAll().find(p => norm(fullOf(p)).split(' ').includes(tok) || norm(nameOf(p)).split(' ').includes(tok) || p.pid===tok);
     if (p) return p.pid;
   }
   return '';
@@ -1834,7 +1845,7 @@ function clipTiming(){
   CLIPS.forEach(c => {
     const d = Math.round((VOICE_LEAD + c.buf.duration + VOICE_TAIL)*10)/10;
     if (c.target==='intro') INTRO = 0; else if (c.target==='outro') OUTRO_CLIP = d;
-    else { const p = M.players.find(p => p.pid===c.target); if (p) p.dur = clamp(d, 2, DMAX); }
+    else { const p = segAll().find(p => p.pid===c.target); if (p) p.dur = clamp(d, 2, DMAX); }
   });
 }
 function renderClips(){
@@ -1873,8 +1884,8 @@ function renderPTrack(){
   if (INTRO > .05){ const intro = seg('Adás eleje', fmtDur(INTRO), INTRO, true); intro.onclick = () => { stop(); t = Math.min(1.6, INTRO/2); draw(); }; tr.append(intro); }
   rated().forEach((p,k) => {
     const el = seg((CLIPS.some(c => c.target===p.pid) ? '🎙 ' : '') + nameOf(p), fmtDur(pdur(p)), pdur(p), false); el.dataset.k = k;
-    el.onclick = (e) => { if (e.target.classList.contains('rh') || e.target.tagName==='INPUT') return; seekPlayer(M.players.indexOf(p)); if (!recOn()) editDur(el, p, k); };
-    if (!recOn()) longDrag(el, 'x', () => [...tr.querySelectorAll('.ps[data-k]')], k, (to) => movePlayer(M.players.indexOf(p), to));
+    el.onclick = (e) => { if (e.target.classList.contains('rh') || e.target.tagName==='INPUT') return; if (p.role==='coach'){ stop(); t = segStart(k) + .8; draw(); } else seekPlayer(M.players.indexOf(p)); if (!recOn()) editDur(el, p, k); };
+    if (!recOn() && p.role!=='coach') longDrag(el, 'x', () => [...tr.querySelectorAll('.ps[data-k]')], k, (to) => movePlayer(M.players.indexOf(p), to));
     const rv = document.createElement('i'); rv.className = 'rv'; const rvPos = () => { rv.style.left = (revealAt(pdur(p), p)/pdur(p)*100) + '%'; rv.title = `Pontszám: a váltás előtt ${fmtDur(pdur(p) - revealAt(pdur(p), p))}`; }; rvPos(); el.append(rv);
     const h = document.createElement('div'); h.className = 'rh'; if (recOn()) h.hidden = true; h.title = 'Húzd a hossz állításához'; el.append(h);
     h.addEventListener('pointerdown', (e) => {
@@ -2118,7 +2129,7 @@ function applyFotMob(d){
   M.comp = [d.comp, rd ? (/^\d+$/.test(rd) ? rd + '. forduló' : rd) : ''].filter(Boolean).join(' · ');
   const dt = d.date ? new Date(d.date) : null; if (dt && !isNaN(dt)) M.date = dt.toLocaleDateString('hu-HU', { year:'numeric', month:'short', day:'numeric' });
   const fo = String(d.formation||'').replace(/\s/g, ''); if (FORMATIONS[fo]) M.formation = fo;
-  if (d.coach){ const last = String(d.coach).trim().split(/\s+/).slice(-1)[0]; if (last && clubKey(last)!==clubKey(M.coach?.name||'')) M.coach = { name: last, rating:'', photo:'' }; }
+  if (d.coach){ const last = String(d.coach).trim().split(/\s+/).slice(-1)[0]; if (last && clubKey(last)!==clubKey(M.coach?.name||'')) M.coach = { name: last, rating:'', photo:'', card: M.coach?.card!==false, dur: M.coach?.dur, rev: M.coach?.rev ?? '' }; }
   if (clubKey(M[oppSide()])!==clubKey(oldOpp)) M.oppBadge = '';
   if (M.mvp && !list.some(p => p.pid===M.mvp)) M.mvp = '';
   M.players = list; M.fmId = String(d.matchId||''); if (!same) curId = null;
@@ -2157,7 +2168,7 @@ function loadMatch(v, id){
     const stats = {}; ALLSTATS.forEach(([k]) => { const x = q.stats?.[k]; if (x!==undefined && x!==null && x!=='' && Number.isFinite(+x)) stats[k] = +x; });
     return { pid, pos: POS.includes(q.pos) ? q.pos : (dbGet(pid)?.pos || 'CM'), role: q.role==='sub' ? 'sub' : 'start', min: Math.max(0, Math.min(130, +q.min||0)), rating: q.rating!==undefined ? String(q.rating) : '', stats, g: +q.g||0, a: +q.a||0, dur: clamp(+q.dur || +v.seg || 60, 2, DMAX), rev: revNum(q.rev) ?? '', open:false };
   });
-  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', fmId: String(v.fmId||''), formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', rev: revNum(v.rev) ?? 20, xi: v.xi!==false, hold: Number.isFinite(+v.hold) && v.hold!=='' && v.hold!==null ? clamp(+v.hold, 0, 600) : 5, coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0, offset2: +v.rec.offset2||0 } : { marks:{}, offset:0, offset2:0 }, cam: camNorm(v.cam), players };
+  M = { home:String(v.home||''), away:String(v.away||''), score:String(v.score||''), comp:String(v.comp||''), date:String(v.date||''), format: FORMATS.includes(v.format) ? v.format : M.format, seg: [10,30,45,60,90,120,180].includes(+v.seg) ? +v.seg : 60, brand: String(v.brand ?? M.brand ?? 'Devils Voice'), oppBadge: typeof v.oppBadge==='string' && (v.oppBadge.startsWith('data:image/') || /^lib:[a-z0-9-]+$/.test(v.oppBadge)) ? v.oppBadge : '', mvp: typeof v.mvp==='string' ? v.mvp : '', fmId: String(v.fmId||''), formation: FORMATIONS[v.formation] ? v.formation : '4-2-3-1', rev: revNum(v.rev) ?? 20, xi: v.xi!==false, hold: Number.isFinite(+v.hold) && v.hold!=='' && v.hold!==null ? clamp(+v.hold, 0, 600) : 5, coach: { name: String(v.coach?.name ?? 'Pochettino'), rating: String(v.coach?.rating ?? ''), photo: typeof v.coach?.photo==='string' && v.coach.photo.startsWith('data:image/') ? v.coach.photo : '', card: v.coach?.card!==false, dur: clamp(+v.coach?.dur || +v.seg || 60, 2, DMAX), rev: revNum(v.coach?.rev) ?? '' }, rec: v.rec && typeof v.rec==='object' ? { marks: Object.fromEntries(Object.entries(v.rec.marks||{}).filter(([k,x]) => Number.isFinite(x))), offset: +v.rec.offset||0, offset2: +v.rec.offset2||0 } : { marks:{}, offset:0, offset2:0 }, cam: camNorm(v.cam), players };
   curId = id || null; stop(); t = 0; syncMatchFields(); applyFormat(); renderPlist(); renderAdd(); renderDB(); refreshList();
 }
 $('importFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadMatch(JSON.parse(await f.text())); toast('Meccs betöltve'); $('tab-match').click(); } catch(err){ toast('Ez nem Rating Lab meccsfájl'); } };
