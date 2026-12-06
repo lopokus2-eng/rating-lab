@@ -129,8 +129,19 @@ input[type=range]{flex:1 1 180px;accent-color:var(--accent);min-width:120px}
 .cliprow select{min-width:0;font-size:12px;padding:4px 6px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px}
 .cliprow button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:0 4px}
 .trackwrap{display:flex;flex-direction:column;gap:6px}
-.ptrack{display:flex;height:48px;background:var(--panel-2);border-radius:12px;overflow:hidden;position:relative;user-select:none;-webkit-user-select:none}
-.ps{position:relative;min-width:0;border-right:2px solid #000;background:var(--panel);display:flex;flex-direction:column;justify-content:center;padding:0 8px;cursor:pointer;overflow:visible}
+.tltools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tltools .hint{flex:1;min-width:240px}
+.tlzoom{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.tlzoom input{width:160px;accent-color:var(--accent)}
+.tlscroll{overflow-x:auto;overflow-y:hidden;background:var(--panel-2);border-radius:12px;position:relative;scrollbar-color:#3a3d1a transparent}
+.tlinner{position:relative;min-width:100%}
+.tlruler{position:relative;height:22px;overflow:hidden;cursor:col-resize;border-bottom:1px solid rgba(255,255,255,.08);user-select:none;-webkit-user-select:none;touch-action:none}
+.tlruler i{position:absolute;bottom:0;width:1px;height:5px;background:rgba(255,255,255,.25)}
+.tlruler i.mj{height:9px;background:rgba(255,255,255,.45)}
+.tlruler i b{position:absolute;left:4px;bottom:7px;font:10px var(--mono);color:var(--muted);white-space:nowrap;font-style:normal;font-weight:400}
+.ptrack{height:48px;position:relative;user-select:none;-webkit-user-select:none}
+.ps{position:absolute;top:0;height:100%;box-sizing:border-box;min-width:0;border-right:2px solid #000;background:var(--panel);display:flex;flex-direction:column;justify-content:center;padding:0 8px;cursor:pointer;overflow:visible}
+.ps b,.ps span{position:sticky;left:8px;max-width:max-content}   /* the name stays in view while the block is scrolled */
 .ps b{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps span{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .camframe{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-top:6px}
@@ -146,7 +157,8 @@ input[type=range]{flex:1 1 180px;accent-color:var(--accent);min-width:120px}
 .ps .rh{position:absolute;top:0;right:-6px;width:12px;height:100%;cursor:ew-resize;z-index:2;touch-action:none}
 .ps .rh::after{content:"";position:absolute;left:4px;top:12px;bottom:12px;width:4px;border-radius:2px;background:var(--accent);opacity:.55}
 .ps .rh:hover::after{opacity:1}
-.ptrack .phd{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:3}
+.tlinner .phd{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;pointer-events:none;z-index:3}
+.tlinner .phd::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top:8px solid #fff;border-bottom:0}
 .steps{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);line-height:1.45}
 .steps b{color:var(--fg);font-weight:500}
 .steps a{color:var(--accent)}
@@ -327,8 +339,9 @@ details.old[open]>summary{margin-bottom:10px}
         <span class="time" id="time">0.0 / 0.0</span>
       </div>
       <div class="trackwrap">
-        <span class="hint">Játékosonkénti hossz: kattints egy sávra, és írd be a hosszát (pl. 75 vagy 1:15, Enter), vagy húzd a jobb szélét. Hosszan nyomva át is húzhatod másik helyre.</span>
-        <div class="ptrack" id="ptrack"></div>
+        <div class="tltools"><span class="hint">Kattints egy sávra, és írd be a hosszát (pl. 75 vagy 1:15, Enter), vagy húzd a jobb szélét. Hosszan nyomva áthúzhatod. A felső vonalzón kattintva/húzva tekersz. Nagyítás: csúszka vagy Ctrl/⌘ + görgetés.</span>
+          <label class="tlzoom">Nagyítás <input type="range" id="tlZoom" min="0" max="100" step="1" value="0" aria-label="Idővonal nagyítása"></label><button class="btn sm" id="tlFit" title="Az egész adás látszódjon">Egész</button></div>
+        <div class="tlscroll" id="tlScroll"><div class="tlinner" id="tlInner"><div class="tlruler" id="tlRuler"></div><div class="ptrack" id="ptrack"></div><div class="phd" id="ptPh"></div></div></div>
       </div>
     </section>
   </div>
@@ -1247,8 +1260,9 @@ function renderBody(tt, frame){
 function draw(){ if (M.format==='show' && REC.vid) recSyncPreview(t); if (M.format==='show' && REC2.vid) rec2SyncPreview(t); render(t, Math.floor(t*30)); updTime(); }
 function updTime(){
   $('time').textContent = `${t.toFixed(1)} / ${total().toFixed(1)}`; $('scrub').value = String(Math.round(t/total()*1000));
-  const k = idxAt(t); movePh();
+  const k = idxAt(t);
   if (k!==curIdx){ curIdx = k; document.querySelectorAll('.pr').forEach((el,i) => el.classList.toggle('cur', i===k)); }
+  movePh();
 }
 function applyFormat(){ L = layout(M.format); cv.width = Math.round(L.W*L.scale); cv.height = Math.round(L.H*L.scale); drawBack(); draw(); }
 
@@ -1877,33 +1891,70 @@ $('clipIn').onchange = async (e) => {
   const miss = CLIPS.filter(c => !c.target).length;
   toast(bad.length ? `${bad.length} fájlt nem tudtam lejátszani: ${bad.join(', ')}` : miss ? `${ok} felvétel betöltve, ${miss} nincs párosítva, válaszd ki a listában` : `${ok} felvétel betöltve és párosítva`);
 };
+// ---------- timeline: a scrollable, zoomable sequence (like an editor's timeline); blocks sit exactly at their seconds ----------
+let TLZ = 0, TL_PX = null;                       // zoom slider 0…100 (0 = whole show fits); TL_PX freezes the scale while dragging
+const tlFitPx = () => Math.max(.05, (($('tlScroll')?.clientWidth || 800) - 10)/Math.max(1, total()));
+const tlPx = () => { if (TL_PX) return TL_PX; const f = tlFitPx(), mx = Math.max(f, 160); return f*Math.pow(mx/f, TLZ/100); };
+function layoutTrack(){
+  const px = tlPx(), W = Math.max(total()*px, 1), inner = $('tlInner'); if (!inner) return;
+  inner.style.width = W + 'px';
+  document.querySelectorAll('#ptrack .ps').forEach(el => { if (!el._a) return; el.style.left = (el._a()*px) + 'px'; el.style.width = Math.max(3, el._d()*px) + 'px'; });
+  const R = $('tlRuler'); R.innerHTML = '';
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(s => s*px >= 64) || 900, minor = step >= 10 ? step/5 : step/2;
+  for (let x = 0; x <= total() + 1e-6; x += minor){
+    const i = document.createElement('i'), mj = Math.abs(x/step - Math.round(x/step)) < 1e-6; i.style.left = (x*px) + 'px';
+    if (mj){ i.className = 'mj'; const b = document.createElement('b'); b.textContent = x >= 60 || total() >= 60 ? `${Math.floor(x/60)}:${String(Math.round(x%60)).padStart(2,'0')}` : `${x}s`; i.append(b); }
+    R.append(i);
+  }
+  movePh();
+}
+function tlZoomTo(z, anchorT, anchorX){   // zoom keeping anchorT under the same screen x
+  const sc = $('tlScroll'); TLZ = clamp(z, 0, 100); $('tlZoom').value = String(Math.round(TLZ));
+  if (anchorT===undefined){ const ph = t*tlPx() - sc.scrollLeft; anchorT = t; anchorX = clamp(ph, 40, Math.max(40, sc.clientWidth - 40)); }   // the slider zooms around the playhead
+  layoutTrack(); sc.scrollLeft = Math.max(0, anchorT*tlPx() - anchorX);
+}
 function renderPTrack(){
   const tr = $('ptrack'); if (!tr) return; tr.innerHTML = '';
-  const seg = (label, sub, d, fixed) => { const el = document.createElement('div'); el.className = 'ps' + (fixed ? ' fixed' : ''); el.style.flex = `${d} 0 0`;
-    const b = document.createElement('b'); b.textContent = label; const s = document.createElement('span'); s.textContent = sub; el.append(b, s); return el; };
-  if (INTRO > .05){ const intro = seg('Adás eleje', fmtDur(INTRO), INTRO, true); intro.onclick = () => { stop(); t = Math.min(1.6, INTRO/2); draw(); }; tr.append(intro); }
+  const seg = (label, sub, a, d, fixed) => { const el = document.createElement('div'); el.className = 'ps' + (fixed ? ' fixed' : ''); el._a = a; el._d = d;
+    const b = document.createElement('b'); b.textContent = label; b.title = label; const s = document.createElement('span'); s.textContent = sub; el.append(b, s); return el; };
+  if (INTRO > .05){ const intro = seg('Adás eleje', fmtDur(INTRO), () => 0, () => INTRO, true); intro.onclick = () => { stop(); t = Math.min(1.6, INTRO/2); draw(); }; tr.append(intro); }
   rated().forEach((p,k) => {
-    const el = seg((CLIPS.some(c => c.target===p.pid) ? '🎙 ' : '') + nameOf(p), fmtDur(pdur(p)), pdur(p), false); el.dataset.k = k;
+    const el = seg((CLIPS.some(c => c.target===p.pid) ? '🎙 ' : '') + nameOf(p), fmtDur(pdur(p)), () => segStart(k), () => pdur(p), false); el.dataset.k = k;
     el.onclick = (e) => { if (e.target.classList.contains('rh') || e.target.tagName==='INPUT') return; if (p.role==='coach'){ stop(); t = segStart(k) + .8; draw(); } else seekPlayer(M.players.indexOf(p)); if (!recOn()) editDur(el, p, k); };
     if (!recOn() && p.role!=='coach') longDrag(el, 'x', () => [...tr.querySelectorAll('.ps[data-k]')], k, (to) => movePlayer(M.players.indexOf(p), to));
     const rv = document.createElement('i'); rv.className = 'rv'; const rvPos = () => { rv.style.left = (revealAt(pdur(p), p)/pdur(p)*100) + '%'; rv.title = `Pontszám: a váltás előtt ${fmtDur(pdur(p) - revealAt(pdur(p), p))}`; }; rvPos(); el.append(rv);
     const h = document.createElement('div'); h.className = 'rh'; if (recOn()) h.hidden = true; h.title = 'Húzd a hossz állításához'; el.append(h);
     h.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation(); stop();
-      const W = tr.getBoundingClientRect().width, tot0 = total(), x0 = e.clientX, d0 = pdur(p); h.setPointerCapture(e.pointerId);
-      const mv = (ev) => { p.dur = Math.round(clamp(d0 + (ev.clientX-x0)/W*tot0, 2, DMAX)*10)/10; el.style.flex = `${p.dur} 0 0`; el.querySelector('span').textContent = p.dur.toFixed(1)+' mp'; rvPos();
+      TL_PX = tlPx(); const px = TL_PX, x0 = e.clientX, d0 = pdur(p); h.setPointerCapture(e.pointerId);
+      const mv = (ev) => { p.dur = Math.round(clamp(d0 + (ev.clientX-x0)/px, 2, DMAX)*10)/10; layoutTrack(); el.querySelector('span').textContent = p.dur.toFixed(1)+' mp'; rvPos();
         t = segStart(k) + pdur(p) - .6; draw(); document.querySelectorAll(`.durin[data-k="${k}"]`).forEach(i => i.value = p.dur); };
-      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); renderPTrack(); };
+      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); TL_PX = null; renderPTrack(); };
       h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
     });
     tr.append(el);
   });
   const mic = CLIPS.some(c => c.target==='outro') ? '🎙 ' : '', ls = luStart(), o0 = segStart(rated().length);
-  if (ls > 0){ const xi = seg(mic + 'Kezdő11', fmtDur(ls), ls, true); xi.onclick = () => { stop(); t = o0 + .7; draw(); }; tr.append(xi); }
-  const lu = seg((ls > 0 ? '' : mic) + 'Felállás', fmtDur(outroLen() - ls), outroLen() - ls, true); lu.title = recOn() ? 'A hossza a felvételhez igazodik' : 'Kattints, és írd be, meddig maradjon kint a teljes felállás';
+  if (ls > 0){ const xi = seg(mic + 'Kezdő11', fmtDur(ls), () => o0, () => ls, true); xi.onclick = () => { stop(); t = o0 + .7; draw(); }; tr.append(xi); }
+  const lu = seg((ls > 0 ? '' : mic) + 'Felállás', fmtDur(outroLen() - ls), () => segStart(rated().length) + luStart(), () => outroLen() - luStart(), true); lu.title = recOn() ? 'A hossza a felvételhez igazodik' : 'Kattints, és írd be, meddig maradjon kint a teljes felállás';
   lu.onclick = () => { stop(); t = total() - .6; draw(); if (!recOn()) editHold(lu); }; tr.append(lu);
-  const ph = document.createElement('div'); ph.className = 'phd'; ph.id = 'ptPh'; tr.append(ph); movePh();
+  const sc = $('tlScroll'), keep = sc.scrollLeft; layoutTrack(); sc.scrollLeft = keep;
 }
+// ruler: click or drag to move the playhead
+$('tlRuler').addEventListener('pointerdown', (e) => {
+  const R = $('tlRuler'); R.setPointerCapture(e.pointerId); stop();
+  const go = (ev) => { const x = ev.clientX - R.getBoundingClientRect().left; t = clamp(x/tlPx(), 0, total() - .001); draw(); };
+  go(e); const up = () => { R.removeEventListener('pointermove', go); R.removeEventListener('pointerup', up); R.removeEventListener('pointercancel', up); };
+  R.addEventListener('pointermove', go); R.addEventListener('pointerup', up); R.addEventListener('pointercancel', up);
+});
+$('tlZoom').addEventListener('input', () => tlZoomTo(+$('tlZoom').value));
+$('tlFit').onclick = () => { tlZoomTo(0, 0, 0); };
+$('tlScroll').addEventListener('wheel', (e) => {
+  const sc = $('tlScroll');
+  if (e.ctrlKey || e.metaKey){ e.preventDefault(); const x = e.clientX - sc.getBoundingClientRect().left; tlZoomTo(TLZ - e.deltaY*.15, (sc.scrollLeft + x)/tlPx(), x); return; }
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && sc.scrollWidth > sc.clientWidth + 1){ e.preventDefault(); sc.scrollLeft += e.deltaY; }
+}, { passive:false });
+addEventListener('resize', () => { if ($('tlInner')) layoutTrack(); });
 // click on a player's bar → type its length: "75", "75.5" or "1:15"
 function parseDur(v){ v = String(v).trim().replace(',', '.'); const m = v.match(/^(\d+):(\d{1,2}(?:\.\d+)?)$/); const d = m ? +m[1]*60 + +m[2] : +v; return Number.isFinite(d) ? d : NaN; }
 function editDur(el, p, k){
@@ -1927,7 +1978,8 @@ function editHold(el){
   inp.onblur = () => fin(true); inp.onclick = (e) => e.stopPropagation();
 }
 const fmtDur = (d) => d < 60 ? d.toFixed(1)+' mp' : `${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`;
-function movePh(){ const ph = $('ptPh'); if (ph) ph.style.left = `calc(${(t/total()*100).toFixed(3)}% - 1px)`; document.querySelectorAll('#ptrack .ps[data-k]').forEach(el => el.classList.toggle('cur', +el.dataset.k===curIdx)); }
+function movePh(){ const ph = $('ptPh'), sc = $('tlScroll'); if (ph){ const x = t*tlPx(); ph.style.left = x + 'px';
+    if (sc && (playing || recording) && (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - 24)) sc.scrollLeft = Math.max(0, x - 40); } document.querySelectorAll('#ptrack .ps[data-k]').forEach(el => el.classList.toggle('cur', +el.dataset.k===curIdx)); }
 function renderAdd(){
   const s = $('addSel'); s.innerHTML = '';
   const used = new Set(M.players.map(p => p.pid));
