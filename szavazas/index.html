@@ -236,7 +236,7 @@ body::before{content:"";position:fixed;inset:48.8% 0 0;background:linear-gradien
 <p><b>1. A szavazás lebonyolítására.</b> Az e-mail cím azért kell, hogy egy ember egyszer szavazzon. Az eredményt csak összesítve, név és e-mail cím nélkül mutatjuk be az adásban és a csatornáinkon. Jogalap: a hozzájárulásod (GDPR 6. cikk (1) a)). Ezeket az adatokat <b data-ctrl="until">2027. január 31-ig</b> őrizzük, utána az e-mail címet töröljük, a szavazatok csak névtelen összesítésként maradnak meg.</p>
 <p><b>2. Hírlevélre, csak ha külön kéred.</b> Ha bepipálod a hírlevél-mezőt, az e-mail címedre a Voice of Us és a Devils Voice híreit küldhetjük, ha egyszer elindul a hírlevél. Jogalap: a külön hozzájárulásod (GDPR 6. cikk (1) a), Grt. 6. §). A szavazáshoz ez nem feltétel. Minden levélben lesz leiratkozó link, és e-mailben is leiratkozhatsz; akkor az adatodat ebből a célból töröljük. A hozzájárulásod visszavonásig kezeljük.</p>
 <h4>Ki fér hozzá?</h4>
-<p>Csak az adatkezelő. Az adatokat nem adjuk el és nem adjuk át senkinek. Technikai adatfeldolgozók: a Supabase (adatbázis, az Európai Unióban, Frankfurtban tárolva) és a GitHub (az oldal kiszolgálása; ő e-mail címet nem kap). Ezek a szolgáltatók a működéshez rövid ideig technikai naplót (például IP-címet) is kezelhetnek.</p>
+<p>Csak az adatkezelő. Az adatokat nem adjuk el és nem adjuk át senkinek. Technikai adatfeldolgozók: a Supabase (adatbázis, az Európai Unióban, Írországban tárolva) és a GitHub (az oldal kiszolgálása; ő e-mail címet nem kap). Ezek a szolgáltatók a működéshez rövid ideig technikai naplót (például IP-címet) is kezelhetnek.</p>
 <h4>Biztonság</h4>
 <p>Az adatok titkosított kapcsolaton jutnak el az adatbázisba. A nyilvános oldalról csak beküldeni lehet, visszaolvasni nem: a szavazatokat és e-mail címeket kizárólag az adatkezelő látja.</p>
 <h4>A jogaid</h4>
@@ -498,7 +498,7 @@ function frame(now){
 requestAnimationFrame(frame);
 
 // ---------- live submit ----------
-const SUPA_URL = '__SUPA_URL__', SUPA_KEY = '__SUPA_KEY__', PRIVACY_V = '2026-12-07';
+const SUPA_URL = 'https://bxphhopsmuzlyscozlit.supabase.co', SUPA_KEY = 'sb_publishable_Pn7azMPvnddNXi7eshpODg_q6K_pYQA', PRIVACY_V = '2026-12-07';
 let sent = null; try { sent = JSON.parse(localStorage.getItem('vou-sent-2026') || 'null'); } catch(e){}
 const allDone = () => Q.every((q, i) => answers[i] !== undefined);
 function sendBox(){
@@ -528,7 +528,7 @@ function wireSend(){
     if ($('hp').value) return say('Köszönjük!', 'ok');
     btn.disabled = true; say('Küldés…');
     try {
-      const r = await fetch(SUPA_URL + '/rest/v1/votes', { method:'POST', headers:{ apikey:SUPA_KEY, Authorization:'Bearer ' + SUPA_KEY, 'Content-Type':'application/json', Prefer:'return=minimal' },
+      const r = await fetch(SUPA_URL + '/rest/v1/votes', { method:'POST', headers:{ apikey:SUPA_KEY, 'Content-Type':'application/json', Prefer:'return=minimal' },
         body: JSON.stringify({ email, answers: Q.map((q, i) => answers[i]), newsletter: $('ok2').checked, privacy_version: PRIVACY_V }) });
       if (r.status === 201 || r.status === 204) {
         sent = { email, at: Date.now() }; try { localStorage.setItem('vou-sent-2026', JSON.stringify(sent)); } catch(e){}
