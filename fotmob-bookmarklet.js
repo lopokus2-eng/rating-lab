@@ -2,7 +2,7 @@
 // and every player's raw stats, and hands them to Rating Lab (new tab, data in the URL hash; also copied).
 // Mapping to Rating Lab's stat keys happens inside Rating Lab, so the bookmarklet rarely needs reinstalling.
 (async () => {
-  const RL = 'https://lopokus2-eng.github.io/rating-lab/';
+  const RL = 'https://studio.voiceofus.hu/rating-lab/';
   const say = (m) => alert('FotMob → Rating Lab\n\n' + m);
   if (!/fotmob\./.test(location.hostname)) return say('Ezt a könyvjelzőt a FotMob meccsoldalán nyomd meg (fotmob.com → a meccs).');
   const mid = ((location.href.match(/#(\d{5,})/) || location.href.match(/\/match\/(\d{5,})/) || location.href.match(/matchId=(\d{5,})/) || [])[1]) || '';

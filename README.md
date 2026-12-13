@@ -1,7 +1,8 @@
-# Rating Lab · Devils Voice
+# Rating Lab (átköltözött)
 
-Player-rating video tool for the Devils Voice / Voice of Us podcast.
+A Rating Lab a Voice of Us Studióba költözött: https://studio.voiceofus.hu/rating-lab/ (belépéssel).
 
-Live: https://lopokus2-eng.github.io/rating-lab/
-
-Single-file web app (`index.html`). Open it in Chrome; everything you enter is saved in that browser.
+Ez a tároló már csak ezeket szolgálja ki:
+- `index.html`: költözési oldal (a régi böngészős adatok kimentése fájlba; a FotMob-könyvjelző `#fm=` adatait továbbküldi a Studióba)
+- `cover/bgr/`: a borító háttér-eltávolító modellje (a Studio innen tölti: https://voiceofus.hu/rating-lab/cover/bgr/)
+- `szavazas/`: átirányítás a voiceofus.hu/votes oldalra
