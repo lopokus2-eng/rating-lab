@@ -65,9 +65,13 @@
     const li = lineInfo.get(String(p.id ?? id)) || {};
     players.push({ id: String(p.id ?? id), name: nm(p.name) || nm(li.name), start: sIds.has(String(p.id ?? id)), gk: !!(p.isGoalkeeper || li.usualPlayingPositionId === 0 || li.role === 'Keeper'), u: li.usualPlayingPositionId ?? null, pos: li.positionId ?? null, n: li.shirtNumber ?? li.shirt ?? null, inT: subT(li, 'subIn'), outT: subT(li, 'subOut'), st });
   }
+  // lineup players FotMob has no stats for yet (e.g. a sub who just came on): still pass them on with their sub times
+  const have = new Set(players.map(p => p.id));
+  for (const li of [...starters, ...subs]) { const id = String(li.id); if (!id || have.has(id)) continue;
+    players.push({ id, name: nm(li.name) || nm(li), start: sIds.has(id), gk: li.usualPlayingPositionId === 0 || li.role === 'Keeper', u: li.usualPlayingPositionId ?? null, pos: li.positionId ?? null, n: li.shirtNumber ?? li.shirt ?? null, inT: subT(li, 'subIn'), outT: subT(li, 'subOut'), st: [] }); }
   const order = new Map([...starters, ...subs].map((p, i) => [String(p.id), i]));
   players.sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
-  const data = { fm: 1, matchId: String(g.matchId || mid || ''), home: home.name, away: away.name, hs: home.score ?? null, as: away.score ?? null, scoreStr: h.status?.scoreStr || '', comp: g.leagueName || g.parentLeagueName || '', round: g.leagueRoundName || g.matchRound || '', date: g.matchTimeUTCDate || g.matchTimeUTC || h.status?.utcTime || '', formation, coach, players };
+  const data = { fm: 1, v: 2, matchId: String(g.matchId || mid || ''), home: home.name, away: away.name, hs: home.score ?? null, as: away.score ?? null, scoreStr: h.status?.scoreStr || '', comp: g.leagueName || g.parentLeagueName || '', round: g.leagueRoundName || g.matchRound || '', date: g.matchTimeUTCDate || g.matchTimeUTC || h.status?.utcTime || '', formation, coach, players };
   const json = JSON.stringify(data);
   try { await navigator.clipboard.writeText(json); } catch (e) {}
   const url = RL + '#fm=' + encodeURIComponent(json);
