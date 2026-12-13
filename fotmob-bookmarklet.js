@@ -17,10 +17,16 @@
     for (const k in o) { let v; try { v = o[k]; } catch (e) { continue; } if (v && typeof v === 'object') scan(v, depth - 1, seen); }
   };
   const okMatch = () => !mid || !found.general?.matchId || String(found.general.matchId) === mid;
-  // 1) server-rendered page data
-  try { const nd = window.__NEXT_DATA__; if (nd) scan(nd.props?.pageProps || nd, 6, new Set()); } catch (e) {}
+  // 1) fresh data from FotMob's own API (same site, so no CORS): the page's embedded data can be from before
+  //    the substitutions (page opened during the match) or from another page (navigated inside FotMob)
+  if (mid) for (const u of ['/api/data/matchDetails?matchId=', '/api/matchDetails?matchId=']) {
+    try { const r = await fetch(u + mid, { credentials: 'include', cache: 'no-store' }); if (r.ok) { scan(await r.json(), 4, new Set()); if (found.playerStats && okMatch()) break; } } catch (e) {}
+  }
   if (!okMatch() || !found.playerStats) for (const k of want) delete found[k];
-  // 2) what the page is showing right now: the React tree's props
+  // 2) server-rendered page data
+  if (!found.playerStats) { try { const nd = window.__NEXT_DATA__; if (nd) scan(nd.props?.pageProps || nd, 6, new Set()); } catch (e) {}
+    if (!okMatch() || !found.playerStats) for (const k of want) delete found[k]; }
+  // 3) what the page is showing right now: the React tree's props
   if (!found.playerStats) {
     const seen = new Set(), fibers = new Set();
     for (const el of [...document.querySelectorAll('main *, #__next *, body > div *')].slice(0, 4000)) {
@@ -28,12 +34,6 @@
       let f = el[fk], n = 0;
       while (f && n++ < 40) { if (fibers.has(f)) break; fibers.add(f); scan(f.memoizedProps, 4, seen); f = f.return; }
       if (want.every(k => found[k])) break;
-    }
-  }
-  // 3) ask FotMob's own API (same site, so no CORS)
-  if (!found.playerStats && mid) {
-    for (const u of ['/api/data/matchDetails?matchId=', '/api/matchDetails?matchId=']) {
-      try { const r = await fetch(u + mid, { credentials: 'include' }); if (r.ok) { scan(await r.json(), 4, new Set()); if (found.playerStats) break; } } catch (e) {}
     }
   }
   if (!found.playerStats) return say('Nem találtam a játékos-statisztikát ezen az oldalon.\n\nNyisd meg a meccs oldalát (lejátszott meccs), frissítsd (F5), várd meg, hogy betöltődjön, és nyomd meg újra.');
@@ -52,6 +52,7 @@
   else if (Array.isArray(L.lineup)) { const t = L.lineup.find(t => String(t.teamId) === String(ut.id) || isU({ name: t.teamName })); if (t) { starters = (t.players || []).flat(); subs = t.bench || []; formation = t.lineup || ''; coach = nm(t.coach?.name ?? t.coach); } }
   const sIds = new Set(starters.map(p => String(p.id)));
   const lineInfo = new Map([...starters, ...subs].map(p => [String(p.id), p]));
+  const subT = (li, ty) => { const e = (li?.performance?.substitutionEvents || []).find(x => x?.type === ty); const t = parseInt(e?.time, 10); return Number.isFinite(t) ? t : null; };
   const players = [];
   for (const [id, p] of Object.entries(found.playerStats)) {
     const inL = lineInfo.has(String(p.id ?? id));
@@ -62,7 +63,7 @@
       st.push([s?.key || '', title, v, s?.stat?.total ?? s?.total ?? null]);
     }
     const li = lineInfo.get(String(p.id ?? id)) || {};
-    players.push({ id: String(p.id ?? id), name: nm(p.name) || nm(li.name), start: sIds.has(String(p.id ?? id)), gk: !!(p.isGoalkeeper || li.usualPlayingPositionId === 0 || li.role === 'Keeper'), u: li.usualPlayingPositionId ?? null, pos: li.positionId ?? null, n: li.shirtNumber ?? li.shirt ?? null, st });
+    players.push({ id: String(p.id ?? id), name: nm(p.name) || nm(li.name), start: sIds.has(String(p.id ?? id)), gk: !!(p.isGoalkeeper || li.usualPlayingPositionId === 0 || li.role === 'Keeper'), u: li.usualPlayingPositionId ?? null, pos: li.positionId ?? null, n: li.shirtNumber ?? li.shirt ?? null, inT: subT(li, 'subIn'), outT: subT(li, 'subOut'), st });
   }
   const order = new Map([...starters, ...subs].map((p, i) => [String(p.id), i]));
   players.sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
