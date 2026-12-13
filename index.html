@@ -108,6 +108,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .item .t span{font-size:12px;color:var(--muted);font-family:var(--mono)}
 .item.cur{outline:1px solid var(--accent)}
 textarea.code{font-family:var(--mono);font-size:12px;min-height:110px;resize:vertical}
+#btnCoverPng{display:none}body.cover-on #btnCoverPng{display:inline-flex}
+body.cover-on #format,body.cover-on #btnPng{display:none}
+body.cover-on #btnVid{background:var(--panel);color:var(--fg)}
+@media (min-width:1001px){body.cover-on .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}body.cover-on .stagewrap{position:sticky;top:12px}}
 #coverStage{display:none}.stagewrap.cover>*{display:none!important}.stagewrap.cover>#coverStage{display:flex!important}
 #coverCv{width:100%;height:auto;border-radius:10px;cursor:grab;touch-action:none}
 .cvgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -195,6 +199,7 @@ details.old[open]>summary{margin-bottom:10px}
     <button class="btn" id="btnReset" title="Minden visszaáll a kezdő állapotra: a meccsadatok, a hangfelvételek, a betöltött videó és hangsáv. A mentett meccseid és a keret (fotók) megmaradnak.">Reset</button>
     <button class="btn" id="btnSave" title="A munkád magától is mentődik ebbe a böngészőbe (hangfájlokkal, videóval együtt). Ezzel külön, visszakereshető mentést készítesz a meccsről.">Mentés</button>
     <button class="btn" id="btnPng">PNG</button>
+    <button class="btn primary" id="btnCoverPng">Borító letöltése (PNG)</button>
     <button class="btn primary" id="btnVid">Videó</button>
     <button class="btn" id="btnStop" hidden title="A készülő videó leállítása">Stop</button>
   </header>
@@ -2583,7 +2588,10 @@ window.coverDirty = cvDirty;
 function loop(){ if (visible && dirty){ dirty = false; drawCover(cx, cv.width); } requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 setInterval(() => { if (visible) dirty = true; }, 700); // crests and fonts arrive late
-window.coverShow = (on) => { visible = on; document.querySelector('.stagewrap').classList.toggle('cover', on); if (on){ renderGrid(); renderCtl(); dirty = true; } };
+const hint0 = $('headHint').textContent;
+$('btnCoverPng').onclick = () => $('cvPng').click();
+window.coverShow = (on) => { visible = on; document.querySelector('.stagewrap').classList.toggle('cover', on); document.body.classList.toggle('cover-on', on);
+  $('headHint').textContent = on ? 'Borító: a csapatok, az eredmény és a címerek a Meccs fülről jönnek.' : hint0; if (on){ renderGrid(); renderCtl(); dirty = true; } };
 
 // ---------- grading ----------
 function lut(g){
