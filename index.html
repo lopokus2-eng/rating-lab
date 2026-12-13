@@ -108,6 +108,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 .item .t span{font-size:12px;color:var(--muted);font-family:var(--mono)}
 .item.cur{outline:1px solid var(--accent)}
 textarea.code{font-family:var(--mono);font-size:12px;min-height:110px;resize:vertical}
+#coverStage{display:none}.stagewrap.cover>*{display:none!important}.stagewrap.cover>#coverStage{display:flex!important}
+#coverCv{width:100%;height:auto;border-radius:10px;cursor:grab;touch-action:none}
+.cvgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cvthumb{background:#1a1c0a;border:2px solid transparent;border-radius:12px;padding:4px;cursor:pointer;aspect-ratio:3/2;display:flex;align-items:center;justify-content:center}
+.cvthumb img{max-width:100%;max-height:100%;object-fit:contain}
+.cvthumb[aria-pressed="true"]{border-color:var(--accent)}
+.cvsl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.cvsl input[type=range]{width:100%;flex:none;min-width:0;accent-color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--accent);color:#101202}
 .stagewrap{display:flex;flex-direction:column;gap:10px;min-width:0}
 .stage{background:#0A0B02;border-radius:22px;padding:12px;display:flex;justify-content:center}
 canvas{display:block;max-width:100%;height:auto;max-height:calc(100vh - 170px);border-radius:10px}
@@ -197,6 +206,7 @@ details.old[open]>summary{margin-bottom:10px}
         <button role="tab" id="tab-squad" aria-selected="false">Keret</button>
         <button role="tab" id="tab-data" aria-selected="false">Adatok</button>
         <button role="tab" id="tab-rec" aria-selected="false">Felvétel</button>
+        <button role="tab" id="tab-cover" aria-selected="false">Borító</button>
       </div>
 
       <section class="pane" id="pane-match">
@@ -328,9 +338,32 @@ details.old[open]>summary{margin-bottom:10px}
           <p class="hint">Ennyi másodperccel a következő játékos előtt jelenik meg a pontszám. Egy játékosnál külön is megadhatod (a játékos lenyitott adatainál); a „Mindenkire” törli az egyedi értékeket.</p></div>
         <div class="field"><label class="label" for="brand">Lábléc</label><input id="brand"></div>
       </section>
+      <section class="pane" id="pane-cover" hidden>
+        <p class="hint">A borító a <b>Meccs</b> fül adataiból készül: csapatnevek, eredmény, címerek, a győzelem/döntetlen/vereség jelzés. A hazai csapat kerül felülre. Csak a fotót kell kiválasztani.</p>
+        <div class="label">Fotó</div>
+        <div class="cvgrid" id="cvGrid"></div>
+        <div class="chiprow"><label class="btn sm primary" for="cvUpIn">Saját fotó feltöltése</label><input type="file" id="cvUpIn" accept="image/*" hidden><button class="btn sm" id="cvDel" hidden>Fotó törlése</button></div>
+        <p class="hint">Feltöltésnél a háttér eltávolítása itt, a böngészőben történik (az első alkalommal kb. 100 MB-os modell töltődik le, utána gyors). Utána a kép kontrasztot, élességet és grain-t kap. A feltöltött fotók ebben a böngészőben maradnak meg.</p>
+        <div class="status" id="cvStatus"></div>
+        <div class="label">Elhelyezés</div>
+        <p class="hint">Az előnézeten húzd a fotót, görgővel nagyítasz.</p>
+        <label class="cvsl">Méret<input type="range" id="cvSize" min="30" max="250" step="1"></label>
+        <div class="chiprow"><button class="btn sm" id="cvFlip">Tükrözés</button><button class="btn sm" id="cvFit">Alaphelyzet</button></div>
+        <div id="cvEdit" hidden class="pane">
+          <div class="label">Kivágás javítása</div>
+          <div class="chiprow"><button class="btn sm" id="cvMove" aria-pressed="true">Mozgatás</button><button class="btn sm" id="cvErase" aria-pressed="false">Radír</button><button class="btn sm" id="cvRestore" aria-pressed="false">Visszaállítás</button></div>
+          <label class="cvsl">Ecsetméret<input type="range" id="cvBrush" min="10" max="600" step="1" value="160"></label>
+          <p class="hint">Radírral a maradék hátteret törlöd, Visszaállítással a levágott részt (haj, mez széle) hozod vissza. Ecset módban a görgő az ecset méretét állítja.</p>
+          <div class="label">Képstílus</div>
+          <div id="cvGrade" class="pane"></div>
+          <button class="btn sm" id="cvGradeReset">Képstílus alapbeállítás</button>
+        </div>
+        <button class="btn primary" id="cvPng">Borító mentése (PNG · 3840×2160)</button>
+      </section>
     </aside>
 
     <section class="stagewrap">
+      <div class="stage" id="coverStage"><canvas id="coverCv" width="1920" height="1080" aria-label="Borító előnézet"></canvas></div>
       <div class="stage"><canvas id="cv" width="2319" height="2292" aria-label="Értékelés előnézet"></canvas></div>
       <div class="transport">
         <button class="btn" id="btnPlay">▶ Lejátszás</button>
@@ -2020,8 +2053,8 @@ $('photoIn').onchange = async (e) => {
 };
 
 // tabs
-const tabs = ['match','squad','data','rec'];
-tabs.forEach(k => $('tab-'+k).onclick = () => tabs.forEach(j => { $('tab-'+j).setAttribute('aria-selected', j===k); $('pane-'+j).hidden = j!==k; }));
+const tabs = ['match','squad','data','rec','cover'];
+tabs.forEach(k => $('tab-'+k).onclick = () => { tabs.forEach(j => { $('tab-'+j).setAttribute('aria-selected', j===k); $('pane-'+j).hidden = j!==k; }); window.coverShow?.(k==='cover'); });
 
 // ---------- data: import / export / saved ----------
 function norm(s){ return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').trim(); }
@@ -2436,6 +2469,276 @@ photoImg('pochettino');
 restoreSession().then(fmFromHash, fmFromHash);
 window.__RL = { render: (tt) => render(tt, Math.floor(tt*30)), setRec: (b) => { recording = b; FCACHE.key = null; }, REC, recOn, get M(){ return M; }, seek(tt){ t = tt; draw(); }, segStart, gl:() => !!GL, applyFotMob };
 document.fonts.load('40px NK').then(() => Promise.all(['400 40px Geist','500 40px Geist','400 40px "Geist Mono"','500 40px "Geist Mono"','700 40px "Geist Mono"'].map(f => document.fonts.load(f)))).catch(()=>{}).then(() => { drawBack(); seekPlayer(8); });
+// ---------- cover (YouTube/podcast thumbnail) ----------
+// Laid out in the Figma frame's units (5760×3240); exported at 3840×2160.
+// Static: background, VERDICT/VOICE wings, title, "Powered by". From the match data: team names, score, crests, result badge.
+// The photo: a built-in one, or an upload whose background is removed in the browser and then graded (levels, contrast, sharpening, grain).
+(() => {
+const FW = 5760, FH = 3240, OUT_W = 3840, OUT_H = 2160;
+const CV_LS = 'rating-lab-cover';
+const PRE = [
+  { id:'backs', name:'Dalot, Bruno, Mbeumo', src:'cover/p-backs.webp', t:'cover/p-backs-t.webp', x:833, y:571, w:4040 },
+  { id:'celebrate', name:'Shaw, Mount, Mainoo', src:'cover/p-celebrate.webp', t:'cover/p-celebrate-t.webp', x:1292, y:51, w:3176 },
+];
+const GRADE0 = { black:18, white:235, contrast:26, sat:12, sharp:50, grain:22, edge:50 };
+const GLAB = { black:'Fekete pont', white:'Fehér pont', contrast:'Kontraszt', sat:'Telítettség', sharp:'Élesség', grain:'Grain', edge:'Kivágás széle' };
+const GRNG = { black:[0,90], white:[160,255], contrast:[0,100], sat:[-50,60], sharp:[0,150], grain:[0,80], edge:[0,100] };
+const RESULT = { W:['GY','#00AB2C'], D:['D','#FF9B00'], L:['V','#FF0002'], '?':['–','#FF9B00'] };
+
+let CV = (() => { const v = lsGet(CV_LS, null); return v && typeof v==='object' ? v : {}; })();
+CV.sel = CV.sel || 'backs'; CV.pos = CV.pos || {}; CV.ups = Array.isArray(CV.ups) ? CV.ups : [];
+const cvSave = () => lsSet(CV_LS, CV);
+
+const IMG = {}; // url → Image
+function img(src){ let i = IMG[src]; if (!i){ i = IMG[src] = new Image(); i.onload = () => cvDirty(); i.src = src; } return i.complete && i.naturalWidth ? i : null; }
+const UP = {};  // id → { src:canvas, mask:canvas, rgb:canvas, mproc:canvas, photo:canvas }
+
+const upMeta = (id) => CV.ups.find(u => u.id===id);
+const isUp = (sel) => String(sel).startsWith('up:');
+function defPos(sel){
+  const p = PRE.find(x => x.id===sel); if (p) return { x:p.x, y:p.y, w:p.w, flip:false };
+  const u = UP[sel.slice(3)]; if (!u) return { x:0, y:0, w:FW, flip:false };
+  const b = u.bb || (u.bb = maskBox(u.mask)), W = u.src.width;
+  let s = 2750 / b.h; if (b.w*s > 4300) s = 4300 / b.w;   // subject ≈ as tall as in the built-in photos
+  return { x: 2880 - (b.x + b.w/2)*s, y: FH + 40 - (b.y + b.h)*s, w: W*s, flip:false };
+}
+function maskBox(m){
+  const k = Math.min(1, 400/Math.max(m.width, m.height)), w = Math.max(1, Math.round(m.width*k)), h = Math.max(1, Math.round(m.height*k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(m, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (d[(y*w+i)*4+3] > 100){ if (i<x0) x0=i; if (i>x1) x1=i; if (y<y0) y0=y; if (y>y1) y1=y; }
+  if (x1 < 0) return { x:0, y:0, w:m.width, h:m.height };
+  return { x:x0/k, y:y0/k, w:(x1-x0+1)/k, h:(y1-y0+1)/k };
+}
+const pos = () => (CV.pos[CV.sel] = CV.pos[CV.sel] || defPos(CV.sel));
+function photo(){
+  if (isUp(CV.sel)){ const u = UP[CV.sel.slice(3)]; return u?.photo || null; }
+  const p = PRE.find(x => x.id===CV.sel); return p ? img(p.src) : null;
+}
+
+// ---------- drawing ----------
+function teamLabel(t){ if (isUtd(t)) return 'MAN UNITED'; return upper(String(t||'').trim() || '–'); }
+function teamCrest(t, side){ if (isUtd(t)) return crestImg.complete && crestImg.naturalWidth ? crestImg : null; return oppBadge(t, side); }
+function result(){
+  const [a, b] = parseScore(M.score).map(Number); if (!Number.isFinite(a) || !Number.isFinite(b)) return '?';
+  const u = isUtd(M.away) && !isUtd(M.home) ? [b, a] : [a, b];
+  return u[0] > u[1] ? 'W' : u[0] < u[1] ? 'L' : 'D';
+}
+function cap(c, txt, x, cy, px, color, align, maxW){
+  c.font = `${px}px NK`; let sx = 1; const w = c.measureText(txt).width;
+  if (maxW && w > maxW){ sx = Math.max(.72, maxW / w); if (w*sx > maxW){ px *= maxW/(w*sx); c.font = `${px}px NK`; } }
+  const h = c.measureText('H').actualBoundingBoxAscent || px*.716;
+  c.save(); c.fillStyle = color; c.textBaseline = 'alphabetic'; c.textAlign = align || 'left';
+  c.translate(x, cy + h/2); c.scale(sx, 1); c.fillText(txt, 0, 0); c.restore();
+}
+function containIn(c, im, x, y, w, h){ const r = Math.min(w/(im.naturalWidth||im.width), h/(im.naturalHeight||im.height)), dw = (im.naturalWidth||im.width)*r, dh = (im.naturalHeight||im.height)*r; c.drawImage(im, x+(w-dw)/2, y+(h-dh)/2, dw, dh); }
+function row(c, y, team, side, score){
+  const ink = 'rgb(36,4,5)';
+  c.fillStyle = '#fff'; c.fillRect(0, y, 266.2, 255); c.fillRect(266.2, y+.2, 1085, 254.6); c.fillRect(1379.2, y+.2, 268, 254.6);
+  const im = teamCrest(team, side);
+  if (im) containIn(c, im, 34.6, y+27.5, 197, 200);
+  else { const ab = upper(team||'').replace(/[^A-ZÁÉÍÓÖŐÚÜŰ0-9]/g,'').slice(0,3) || '?'; cap(c, ab, 133, y+127.5, 140, ink, 'center', 200); }
+  cap(c, teamLabel(team), 266.2+64, y+127.5, 287.43, ink, 'left', 1085-64-50);
+  cap(c, String(score), 1379.2+134, y+127.5, 287.43, ink, 'center', 230);
+}
+function drawCover(c, W){
+  const k = W / FW; c.save(); c.setTransform(k, 0, 0, k, 0, 0);
+  c.fillStyle = 'rgb(16,18,2)'; c.fillRect(0, 0, FW, FH);
+  const wl = img('cover/wl.webp'), wr = img('cover/wr.webp');
+  if (wl) c.drawImage(wl, 254, 166.7, 1095, 2551.5);
+  // scoreboard
+  const [hs, as] = parseScore(M.score);
+  c.save(); c.translate(1758, 167);
+  row(c, 0, M.home, 'home', hs); row(c, 283, M.away, 'away', as);
+  const [lab, col] = RESULT[result()];
+  c.fillStyle = col; c.fillRect(1677.2, 0, 566, 538); cap(c, lab, 1677.2+283, 269, 559.43, 'rgb(16,18,2)', 'center', 500);
+  c.restore();
+  if (wr) c.drawImage(wr, 4420.5, 163.7, 1090.5, 2559);
+  // photo
+  const ph = photo();
+  if (ph){ const p = pos(), pw = ph.naturalWidth || ph.width, phh = ph.naturalHeight || ph.height, h = p.w * phh / pw;
+    c.save(); if (p.flip){ c.translate(p.x + p.w, p.y); c.scale(-1, 1); c.drawImage(ph, 0, 0, p.w, h); } else c.drawImage(ph, p.x, p.y, p.w, h); c.restore(); }
+  // powered by
+  c.save(); c.translate(246, 2931.7); c.fillStyle = 'rgb(27,31,3)'; rr(c, 0, 0, 600, 128.1, 32); c.fill();
+  c.fillStyle = '#fff'; c.font = '500 43.34px Geist, system-ui, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText('Powered by', 29.1, 64.5);
+  [['VOICE',0,148.5],['OF',148.5,67.5],['US',216.1,76.5]].forEach(([t, x, w]) => { c.fillStyle = 'rgb(16,18,2)'; c.fillRect(285.5+x, 21.9, w, 84.3); cap(c, t, 285.5+x+w/2, 21.9+42.15, 87.64, 'rgb(223,254,2)', 'center'); });
+  c.restore();
+  // title
+  c.save(); c.translate(2002.9, 2201); c.fillStyle = '#fff';
+  c.fillRect(477.1, 0, 184, 58); c.fillRect(31.1, 480, 184, 58); c.fillRect(766.1, 0, 184, 58);
+  c.fillRect(249.7, 36.7, 1256.2, 515.4); c.fillRect(0, 523.6, 1756.2, 515.4);
+  cap(c, 'JÁTÉKOS', 249.7+628.1, 36.7+257.7, 530.26, 'rgb(16,18,2)', 'center', 1166);
+  cap(c, 'ÉRTÉKELÉSEK', 878.1, 523.6+257.7, 530.26, 'rgb(16,18,2)', 'center', 1666);
+  c.restore();
+  if (W >= 1000 && BRUSH.show && BRUSH.mode !== 'move' && isUp(CV.sel)){ // brush outline on the preview
+    c.beginPath(); c.arc(BRUSH.fx, BRUSH.fy, BRUSH.size/2, 0, Math.PI*2); c.lineWidth = 6/k; c.strokeStyle = BRUSH.mode==='erase' ? '#FF0002' : '#DFFE02'; c.stroke(); }
+  c.restore();
+}
+
+// ---------- preview ----------
+const cv = $('coverCv'), cx = cv.getContext('2d');
+let dirty = true, visible = false;
+function cvDirty(){ dirty = true; }
+window.coverDirty = cvDirty;
+function loop(){ if (visible && dirty){ dirty = false; drawCover(cx, cv.width); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+setInterval(() => { if (visible) dirty = true; }, 700); // crests and fonts arrive late
+window.coverShow = (on) => { visible = on; document.querySelector('.stagewrap').classList.toggle('cover', on); if (on){ renderGrid(); renderCtl(); dirty = true; } };
+
+// ---------- grading ----------
+function lut(g){
+  const L = new Uint8ClampedArray(256), lo = g.black, hi = Math.max(g.black+10, g.white), k = 1 + g.contrast/40;
+  for (let v = 0; v < 256; v++){ let x = Math.min(1, Math.max(0, (v - lo)/(hi - lo)));
+    x = x < .5 ? .5*Math.pow(2*x, k) : 1 - .5*Math.pow(2*(1-x), k); L[v] = Math.round(x*255); }
+  return L;
+}
+function buildRgb(u, g){
+  const W = u.src.width, H = u.src.height;
+  const s = u.src.getContext('2d').getImageData(0, 0, W, H), d = s.data;
+  const b = document.createElement('canvas'); b.width = W; b.height = H; const bx = b.getContext('2d');
+  const rad = Math.max(1, W/1400); bx.filter = `blur(${rad}px)`; bx.drawImage(u.src, 0, 0); const bd = bx.getImageData(0, 0, W, H).data;
+  const L = lut(g), amt = g.sharp/50, sat = 1 + g.sat/50, gr = g.grain*1.1;
+  let seed = 1234567;
+  for (let i = 0; i < d.length; i += 4){
+    let r = d[i] + amt*(d[i]-bd[i]), gg = d[i+1] + amt*(d[i+1]-bd[i+1]), bb = d[i+2] + amt*(d[i+2]-bd[i+2]);
+    r = L[r<0?0:r>255?255:r|0]; gg = L[gg<0?0:gg>255?255:gg|0]; bb = L[bb<0?0:bb>255?255:bb|0];
+    const l = .299*r + .587*gg + .114*bb; r = l + (r-l)*sat; gg = l + (gg-l)*sat; bb = l + (bb-l)*sat;
+    if (gr){ seed = (seed*1664525 + 1013904223) >>> 0; const n = ((seed>>>8)/16777216 - .5)*gr; r += n; gg += n; bb += n; }
+    d[i] = r; d[i+1] = gg; d[i+2] = bb; d[i+3] = 255;
+  }
+  bx.filter = 'none'; bx.putImageData(s, 0, 0); u.rgb = b;
+}
+function buildMask(u, g){
+  const W = u.mask.width, H = u.mask.height, s = u.mask.getContext('2d').getImageData(0, 0, W, H), d = s.data;
+  const e = (g.edge - 50)/50; // >0: tighter edge, <0: softer/wider
+  const lo = e > 0 ? e*.55 : 0, hi = e < 0 ? 1 + e*.55 : 1;
+  for (let i = 3; i < d.length; i += 4){ const a = d[i]/255; d[i] = Math.max(0, Math.min(1, (a - lo)/(hi - lo)))*255; }
+  const m = document.createElement('canvas'); m.width = W; m.height = H; m.getContext('2d').putImageData(s, 0, 0); u.mproc = m;
+}
+function compose(u, rawMask){
+  const W = u.src.width, H = u.src.height;
+  const p = u.photo && u.photo.width===W ? u.photo : Object.assign(document.createElement('canvas'), { width:W, height:H });
+  const x = p.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(u.rgb, 0, 0);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(rawMask ? u.mask : u.mproc, 0, 0); x.globalCompositeOperation = 'source-over';
+  u.photo = p; cvDirty();
+}
+let gradeT = 0;
+function regrade(id, what){ clearTimeout(gradeT); gradeT = setTimeout(() => { const u = UP[id], m = upMeta(id); if (!u || !m) return;
+  const g = { ...GRADE0, ...m.grade }; if (what !== 'mask') buildRgb(u, g); buildMask(u, g); compose(u); }, 90); }
+
+// ---------- uploads ----------
+const canvasFrom = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); return c; };
+const toBlob = (c, type) => new Promise(r => c.toBlob(r, type || 'image/png', .92));
+async function loadUp(id){
+  if (UP[id]) return UP[id];
+  const [sb, mb] = await Promise.all([fget('cv-src-'+id), fget('cv-mask-'+id)]); if (!sb || !mb) return null;
+  const [si, mi] = await Promise.all([createImageBitmap(sb), createImageBitmap(mb)]);
+  const u = UP[id] = { src: canvasFrom(si, si.width, si.height), mask: canvasFrom(mi, si.width, si.height) };
+  const g = { ...GRADE0, ...upMeta(id)?.grade }; buildRgb(u, g); buildMask(u, g); compose(u); return u;
+}
+const status = (t) => { $('cvStatus').textContent = t || ''; };
+$('cvUpIn').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    status('Kép betöltése…'); const bm = await createImageBitmap(f);
+    const r = Math.min(1, 2600/Math.max(bm.width, bm.height)), W = Math.round(bm.width*r), H = Math.round(bm.height*r);
+    const src = canvasFrom(bm, W, H);
+    status('Háttér eltávolítása… Az első alkalommal kb. 100 MB-os modell töltődik le, utána gyors.');
+    const { removeBackground } = await import('./cover/bgr.mjs');
+    const out = await removeBackground(await toBlob(src, 'image/png'), {
+      publicPath: new URL('cover/bgr/', location.href).href, model:'medium', proxyToWorker:false,
+      output:{ format:'image/png' },
+      progress: (key, cur, tot) => { if (/fetch/.test(key) && tot) status(`Modell letöltése… ${Math.round(cur/tot*100)}%`); else if (/compute/.test(key)) status('Háttér eltávolítása…'); },
+    });
+    const cut = await createImageBitmap(out); const mask = document.createElement('canvas'); mask.width = W; mask.height = H;
+    const mx = mask.getContext('2d'); mx.drawImage(cut, 0, 0, W, H); mx.globalCompositeOperation = 'source-in'; mx.fillStyle = '#fff'; mx.fillRect(0, 0, W, H);
+    const id = Date.now().toString(36);
+    await fput('cv-src-'+id, await toBlob(src, 'image/jpeg')); await fput('cv-mask-'+id, await toBlob(mask));
+    CV.ups.unshift({ id, name: f.name.replace(/\.[^.]+$/, ''), grade:{} });
+    const u = UP[id] = { src, mask }; const g = { ...GRADE0 }; buildRgb(u, g); buildMask(u, g); compose(u);
+    CV.sel = 'up:'+id; delete CV.pos[CV.sel]; cvSave(); status(''); renderGrid(); renderCtl(); toast('Kész: a háttér eltávolítva');
+  } catch(err){ console.error(err); status('Nem sikerült a háttér eltávolítása: ' + (err?.message || err)); }
+};
+$('cvDel').onclick = async () => { if (!isUp(CV.sel)) return; const id = CV.sel.slice(3);
+  CV.ups = CV.ups.filter(u => u.id!==id); delete CV.pos[CV.sel]; delete UP[id]; fput('cv-src-'+id); fput('cv-mask-'+id);
+  CV.sel = 'backs'; cvSave(); renderGrid(); renderCtl(); cvDirty(); };
+
+// ---------- controls ----------
+async function pick(sel){ CV.sel = sel; cvSave(); if (isUp(sel)){ status('Betöltés…'); await loadUp(sel.slice(3)); status(''); } renderGrid(); renderCtl(); cvDirty(); }
+function renderGrid(){
+  const g = $('cvGrid'); g.textContent = '';
+  const add = (sel, thumbSrc, name) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cvthumb'; b.setAttribute('aria-pressed', String(CV.sel===sel)); b.title = name;
+    const i = document.createElement('img'); i.alt = name; if (thumbSrc) i.src = thumbSrc; b.append(i); b.onclick = () => pick(sel); g.append(b); return i; };
+  PRE.forEach(p => add(p.id, p.t, p.name));
+  CV.ups.forEach(m => { const i = add('up:'+m.id, '', m.name); const u = UP[m.id];
+    if (u?.photo){ const t = canvasFrom(u.photo, 240, Math.round(240*u.photo.height/u.photo.width)); i.src = t.toDataURL(); }
+    else fget('cv-src-'+m.id).then(b => { if (b) i.src = URL.createObjectURL(b); }); });
+}
+function renderCtl(){
+  const up = isUp(CV.sel); $('cvEdit').hidden = !up; $('cvDel').hidden = !up;
+  $('cvSize').value = Math.round(pos().w / defPos(CV.sel).w * 100);
+  if (up){ const m = upMeta(CV.sel.slice(3)), g = { ...GRADE0, ...m?.grade }; const box = $('cvGrade'); box.textContent = '';
+    Object.keys(GRADE0).forEach(k => { const l = document.createElement('label'); l.className = 'cvsl'; l.textContent = GLAB[k];
+      const r = document.createElement('input'); r.type = 'range'; r.min = GRNG[k][0]; r.max = GRNG[k][1]; r.step = 1; r.value = g[k];
+      r.oninput = () => { m.grade[k] = +r.value; cvSave(); regrade(m.id, k==='edge' ? 'mask' : ''); };
+      l.append(r); box.append(l); }); }
+  ['move','erase','restore'].forEach(k => $('cv'+k[0].toUpperCase()+k.slice(1)).setAttribute('aria-pressed', String(BRUSH.mode===k)));
+}
+$('cvSize').oninput = () => { const p = pos(), d = defPos(CV.sel), nw = d.w * $('cvSize').value/100, ph = photo(); const ar = ph ? (ph.naturalHeight||ph.height)/(ph.naturalWidth||ph.width) : 1;
+  const cxm = p.x + p.w/2, by = p.y + p.w*ar; p.x = cxm - nw/2; p.y = by - nw*ar; p.w = nw; cvSave(); cvDirty(); };
+$('cvFlip').onclick = () => { pos().flip = !pos().flip; cvSave(); cvDirty(); };
+$('cvFit').onclick = () => { delete CV.pos[CV.sel]; cvSave(); renderCtl(); cvDirty(); };
+$('cvGradeReset').onclick = () => { const m = upMeta(CV.sel.slice(3)); if (!m) return; m.grade = {}; cvSave(); renderCtl(); regrade(m.id); };
+
+// ---------- drag / brush on the preview ----------
+const BRUSH = { mode:'move', size:160, show:false, fx:0, fy:0 };
+['move','erase','restore'].forEach(k => $('cv'+k[0].toUpperCase()+k.slice(1)).onclick = () => { BRUSH.mode = k; renderCtl(); cv.style.cursor = k==='move' ? 'grab' : 'crosshair'; });
+$('cvBrush').oninput = () => { BRUSH.size = +$('cvBrush').value; cvDirty(); };
+const toFrame = (e) => { const r = cv.getBoundingClientRect(); return [ (e.clientX - r.left)/r.width*FW, (e.clientY - r.top)/r.height*FH ]; };
+function paint(fx, fy){
+  const u = UP[CV.sel.slice(3)]; if (!u) return; const p = pos(), W = u.src.width, s = W / p.w;
+  let px = (fx - p.x)*s; const py = (fy - p.y)*s; if (p.flip) px = W - px; const r = BRUSH.size/2*s;
+  const m = u.mask.getContext('2d'), g = m.createRadialGradient(px, py, r*.55, px, py, r);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  m.globalCompositeOperation = BRUSH.mode==='erase' ? 'destination-out' : 'source-over'; m.fillStyle = g;
+  m.beginPath(); m.arc(px, py, r, 0, Math.PI*2); m.fill(); m.globalCompositeOperation = 'source-over';
+  compose(u, true);
+}
+let drag = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (!photo()) return; cv.setPointerCapture(e.pointerId); const [fx, fy] = toFrame(e), p = pos();
+  if (BRUSH.mode==='move' || !isUp(CV.sel)) drag = { kind:'move', fx, fy, x:p.x, y:p.y };
+  else { drag = { kind:'paint', lx:fx, ly:fy }; paint(fx, fy); }
+});
+cv.addEventListener('pointermove', (e) => {
+  const [fx, fy] = toFrame(e); BRUSH.fx = fx; BRUSH.fy = fy; BRUSH.show = true; if (BRUSH.mode!=='move') cvDirty();
+  if (!drag) return;
+  if (drag.kind==='move'){ const p = pos(); p.x = drag.x + fx - drag.fx; p.y = drag.y + fy - drag.fy; cvDirty(); }
+  else { const d = Math.hypot(fx - drag.lx, fy - drag.ly), st = Math.max(1, Math.ceil(d / (BRUSH.size*.15)));
+    for (let i = 1; i <= st; i++) paint(drag.lx + (fx - drag.lx)*i/st, drag.ly + (fy - drag.ly)*i/st); drag.lx = fx; drag.ly = fy; }
+});
+const end = async () => { if (!drag) return; const k = drag.kind; drag = null; cvSave();
+  if (k==='paint'){ const id = CV.sel.slice(3), u = UP[id]; if (u){ regrade(id, 'mask'); fput('cv-mask-'+id, await toBlob(u.mask)); } } };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+cv.addEventListener('pointerleave', () => { BRUSH.show = false; cvDirty(); });
+cv.addEventListener('wheel', (e) => { if (!photo()) return; e.preventDefault();
+  if (BRUSH.mode!=='move' && isUp(CV.sel)){ BRUSH.size = Math.max(10, Math.min(600, BRUSH.size * (e.deltaY < 0 ? 1.1 : .9))); $('cvBrush').value = BRUSH.size; cvDirty(); return; }
+  const p = pos(), [fx, fy] = toFrame(e), f = e.deltaY < 0 ? 1.05 : 1/1.05;
+  p.x = fx - (fx - p.x)*f; p.y = fy - (fy - p.y)*f; p.w *= f; cvSave(); renderCtl(); cvDirty(); }, { passive:false });
+
+// ---------- export ----------
+$('cvPng').onclick = async () => {
+  if (isUp(CV.sel)) await loadUp(CV.sel.slice(3));
+  try { await document.fonts.load('287px NK'); await document.fonts.load('500 43px Geist'); } catch(e){}
+  const c = document.createElement('canvas'); c.width = OUT_W; c.height = OUT_H; const show = BRUSH.show; BRUSH.show = false; drawCover(c.getContext('2d'), OUT_W); BRUSH.show = show;
+  const b = await toBlob(c); const a = document.createElement('a');
+  const opp = isUtd(M.home) ? M.away : M.home; a.download = `borito-${String(opp||'meccs').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${String(M.score||'').replace(/[^0-9]+/g,'-')}.png`.replace(/-+\.png$/,'.png');
+  a.href = URL.createObjectURL(b); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Borító mentve (3840×2160)');
+};
+window.coverDraw = drawCover; // for tests
+if (isUp(CV.sel)) loadUp(CV.sel.slice(3)).then(u => { if (!u){ CV.sel = 'backs'; cvSave(); } cvDirty(); });
+})();
+
 })();
 </script>
 </body>
