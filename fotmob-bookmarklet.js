@@ -97,7 +97,9 @@
     const t2 = txt.replace(/\\"/g, '"'), out = [], seen = new Set();
     for (const m of t2.matchAll(/\{[^{}]*"scoresStr"[^{}]*\}/g)) { try { const o = JSON.parse(m[0]); const k = o.idx ?? o.name; if (o.name && 'pts' in o && !seen.has(k)) { seen.add(k); out.push(o); } } catch (e) {} if (out.length >= 20) break; }
     return out.length >= 10 ? out : null; };
-  for (const u of ['/api/tltable?leagueId=47', '/api/data/tltable?leagueId=47', '/api/leagues?id=47', '/api/data/leagues?id=47', '/leagues/47/table/premier-league', '/en/leagues/47/table/premier-league', '/leagues/47/overview/premier-league']) {
+  { const pr = deep(o => Array.isArray(o) && o.length === 20 && o.every(r => r && typeof r === 'object' && 'pts' in r && 'name' in r) && o.some(r => /manchester united|man utd/i.test(r.name)), 12);
+    if (pr) { tbl = pr.map((x, i) => [x.idx ?? i + 1, x.name || x.shortName || '', x.played ?? '', x.wins ?? '', x.draws ?? '', x.losses ?? '', x.scoresStr || '', x.pts ?? '']); tblName = 'Premier League'; } }
+  if (!tbl.length) for (const u of ['/api/tltable?leagueId=47', '/api/data/tltable?leagueId=47', '/api/leagues?id=47', '/api/data/leagues?id=47', '/leagues/47/table/premier-league', '/en/leagues/47/table/premier-league', '/leagues/47/overview/premier-league']) {
     try { const r = await fetch(u, { credentials: 'include' }); if (!r.ok) continue; const rows = rowsFromText(await r.text());
       if (rows) { tbl = rows.slice(0, 20).map((x, i) => [x.idx ?? i + 1, x.name || x.shortName || '', x.played ?? '', x.wins ?? '', x.draws ?? '', x.losses ?? '', x.scoresStr || '', x.pts ?? '']); tblName = 'Premier League'; break; } } catch (e) {}
   }
