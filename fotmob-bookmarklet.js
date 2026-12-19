@@ -19,8 +19,9 @@
   const okMatch = () => !mid || !found.general?.matchId || String(found.general.matchId) === mid;
   // 1) fresh data from FotMob's own API (same site, so no CORS): the page's embedded data can be from before
   //    the substitutions (page opened during the match) or from another page (navigated inside FotMob)
+  let raw = null;
   if (mid) for (const u of ['/api/data/matchDetails?matchId=', '/api/matchDetails?matchId=']) {
-    try { const r = await fetch(u + mid, { credentials: 'include', cache: 'no-store' }); if (r.ok) { scan(await r.json(), 4, new Set()); if (found.playerStats && okMatch()) break; } } catch (e) {}
+    try { const r = await fetch(u + mid, { credentials: 'include', cache: 'no-store' }); if (r.ok) { const j = await r.json(); scan(j, 4, new Set()); if (found.playerStats && okMatch()) { raw = j; break; } } } catch (e) {}
   }
   if (!okMatch() || !found.playerStats) for (const k of want) delete found[k];
   // 2) server-rendered page data
@@ -69,9 +70,21 @@
   const have = new Set(players.map(p => p.id));
   for (const li of [...starters, ...subs]) { const id = String(li.id); if (!id || have.has(id)) continue;
     players.push({ id, name: nm(li.name) || nm(li), start: sIds.has(id), gk: li.usualPlayingPositionId === 0 || li.role === 'Keeper', u: li.usualPlayingPositionId ?? null, pos: li.positionId ?? null, n: li.shirtNumber ?? li.shirt ?? null, inT: subT(li, 'subIn'), outT: subT(li, 'subOut'), st: [] }); }
+  // v3: match stats (flat [key, title, home, away]) and the Premier League table
+  const ms = [];
+  const flat = (o, d) => { if (!o || typeof o !== 'object' || d < 0) return; if (Array.isArray(o)) { o.forEach(x => flat(x, d - 1)); return; }
+    if (Array.isArray(o.stats) && o.stats.length === 2 && (o.key || o.title) && o.stats.every(v => v == null || typeof v !== 'object')) { ms.push([o.key || '', o.title || '', o.stats[0], o.stats[1]]); return; }
+    for (const k of ['stats', 'Periods', 'All', 'content']) if (o[k]) flat(o[k], d - 1); };
+  try { let src = raw?.content?.stats; if (!src) { const nd = window.__NEXT_DATA__; src = nd?.props?.pageProps?.content?.stats; } flat(src, 9); } catch (e) {}
+  let tbl = [], tblName = '';
+  const rowsIn = (o, d) => { if (!o || typeof o !== 'object' || d < 0) return null; if (Array.isArray(o) && o.length >= 10 && o.every(r => r && typeof r === 'object' && 'pts' in r && 'name' in r)) return o; for (const k in o) { const r = rowsIn(o[k], d - 1); if (r) return r; } return null; };
+  for (const u of ['/api/tltable?leagueId=47', '/api/data/tltable?leagueId=47']) {
+    try { const r = await fetch(u, { credentials: 'include' }); if (!r.ok) continue; const rows = rowsIn(await r.json(), 9);
+      if (rows) { tbl = rows.map((x, i) => [x.idx ?? i + 1, x.name || x.shortName || '', x.played ?? '', x.wins ?? '', x.draws ?? '', x.losses ?? '', x.scoresStr || '', x.pts ?? '']); tblName = 'Premier League'; break; } } catch (e) {}
+  }
   const order = new Map([...starters, ...subs].map((p, i) => [String(p.id), i]));
   players.sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
-  const data = { fm: 1, v: 2, matchId: String(g.matchId || mid || ''), home: home.name, away: away.name, hs: home.score ?? null, as: away.score ?? null, scoreStr: h.status?.scoreStr || '', comp: g.leagueName || g.parentLeagueName || '', round: g.leagueRoundName || g.matchRound || '', date: g.matchTimeUTCDate || g.matchTimeUTC || h.status?.utcTime || '', formation, coach, players };
+  const data = { fm: 1, v: 3, ms, tbl, tblName, matchId: String(g.matchId || mid || ''), home: home.name, away: away.name, hs: home.score ?? null, as: away.score ?? null, scoreStr: h.status?.scoreStr || '', comp: g.leagueName || g.parentLeagueName || '', round: g.leagueRoundName || g.matchRound || '', date: g.matchTimeUTCDate || g.matchTimeUTC || h.status?.utcTime || '', formation, coach, players };
   const json = JSON.stringify(data);
   try { await navigator.clipboard.writeText(json); } catch (e) {}
   const url = RL + '#fm=' + encodeURIComponent(json);
